@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { AppFrame } from "@/components/ui/AppFrame";
 import { GameCard, PromptText } from "@/components/ui/GameCard";
@@ -150,24 +149,28 @@ export function JudgeView() {
               aria-pressed={isFlipped}
               disabled={isOwn}
               onClick={() => (isFlipped ? confirm(sub.id) : flip(sub.id))}
-              className="relative aspect-[3/4] [perspective:1000px] rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:cursor-not-allowed"
+              className="relative aspect-3/4 perspective-[1000px] rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <motion.div
-                className="absolute inset-0 [transform-style:preserve-3d]"
-                animate={{ rotateY: isFlipped ? 180 : 0 }}
-                transition={{ type: "spring", stiffness: 240, damping: 24 }}
+              <div
+                className={[
+                  "absolute inset-0 transform-3d",
+                  "transition-transform duration-300 ease-spring",
+                  isFlipped
+                    ? "transform-[rotateY(180deg)]"
+                    : "transform-[rotateY(0deg)]",
+                ].join(" ")}
               >
-                <div className="absolute inset-0 [backface-visibility:hidden]">
+                <div className="absolute inset-0 backface-hidden">
                   <GameCard tone="black" faceDown>
                     {""}
                   </GameCard>
                 </div>
-                <div className="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]">
+                <div className="absolute inset-0 transform-[rotateY(180deg)] backface-hidden">
                   <GameCard tone="white" meta={isOwn ? undefined : tapMeta}>
                     {sub.cards.map((c) => c.text).join(" + ")}
                   </GameCard>
                 </div>
-              </motion.div>
+              </div>
             </button>
           );
         })}

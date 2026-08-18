@@ -20,7 +20,7 @@ export function TimerBar({
 
   useEffect(() => {
     if (!deadline) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
+    const id: number = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
   }, [deadline]);
 
@@ -31,10 +31,11 @@ export function TimerBar({
 
   if (!deadline) return null;
 
-  const remaining = Math.max(0, deadline - now);
-  const pct = totalMs > 0 ? Math.max(0, Math.min(1, remaining / totalMs)) : 0;
-  const isDanger = pct <= 0.25;
-  const seconds = Math.ceil(remaining / 1000);
+  const remaining: number = Math.max(0, deadline - now);
+  const pct: number =
+    totalMs > 0 ? Math.max(0, Math.min(1, remaining / totalMs)) : 0;
+  const isDanger: boolean = pct <= 0.25;
+  const seconds: number = Math.ceil(remaining / 1000);
 
   return (
     <div className="w-full">

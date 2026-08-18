@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { AppFrame } from "@/components/ui/AppFrame";
 import { Avatar } from "@/components/ui/Avatar";
@@ -8,8 +7,12 @@ import { useT } from "@/i18n";
 import type { Locale } from "@/i18n/locale";
 import { AVAILABLE_LOCALES } from "@/i18n/locale";
 import { inviteUrl, renderInviteQR } from "@/lib/qr";
+import { useExitList } from "@/lib/useExitList";
 import { useGameStore } from "@/store/useGameStore";
 import { useUIStore } from "@/store/useUIStore";
+
+/** Stable empty roster so the exit-list hook keeps one identity pre-join. */
+const NO_PLAYERS: never[] = [];
 
 /** Per-locale country registry — labels for the room-country display. */
 const COUNTRIES = countries as Record<
@@ -34,6 +37,7 @@ export function LobbyView() {
   const start = useGameStore((s) => s.start);
   const kickPlayer = useGameStore((s) => s.kickPlayer);
   const selfId = useGameStore((s) => s.selfId);
+  const [rows, dropRow] = useExitList(view?.players ?? NO_PLAYERS);
 
   const uiLocale = useUIStore((s) => s.locale);
   const setLocale = useUIStore((s) => s.setLocale);
@@ -272,7 +276,7 @@ export function LobbyView() {
                 aria-label={t.lobby.promptPlaceholder(i + 1)}
                 rows={2}
                 maxLength={160}
-                className="w-full bg-canvas hairline rounded-card px-4 py-3 text-body text-ink placeholder:text-ink-faint resize-none focus:outline-none focus-visible:border-ink"
+                className="w-full bg-canvas hairline rounded-card px-4 py-3 text-body placeholder:text-ink-faint resize-none focus:outline-none focus-visible:border-ink"
               />
             ))}
             <PillButton variant="ghost" size="sm" onClick={addPrompt}>
@@ -303,56 +307,54 @@ export function LobbyView() {
             )}
           </div>
           <ul className="rounded-card hairline bg-surface-card divide-y divide-hairline">
-            <AnimatePresence initial={false}>
-              {view.players.map((p) => (
-                <motion.li
-                  key={p.id}
-                  layout
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  className="flex items-center gap-3 px-4 py-3"
-                >
-                  <Avatar
-                    name={p.name}
-                    ring={p.isHost ? "host" : "hairline"}
-                    size={36}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-body font-semibold truncate">
-                        {p.name}
+            {rows.map(({ item: p, key, leaving }) => (
+              <li
+                key={key}
+                className={[
+                  "flex items-center gap-3 px-4 py-3",
+                  leaving ? "fade-leave" : "screen-enter",
+                ].join(" ")}
+                onAnimationEnd={() => leaving && dropRow(key)}
+              >
+                <Avatar
+                  name={p.name}
+                  ring={p.isHost ? "host" : "hairline"}
+                  size={36}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-body font-semibold truncate">
+                      {p.name}
+                    </span>
+                    {p.isHost && (
+                      <span className="text-[10px] uppercase tracking-[0.4px] text-ink-mute">
+                        {t.lobby.hostBadge}
                       </span>
-                      {p.isHost && (
-                        <span className="text-[10px] uppercase tracking-[0.4px] text-ink-mute">
-                          {t.lobby.hostBadge}
-                        </span>
-                      )}
-                      {p.id === selfId && (
-                        <span className="text-[10px] uppercase tracking-[0.4px] text-brand">
-                          {t.lobby.youBadge}
-                        </span>
-                      )}
-                    </div>
-                    {!p.connected && (
-                      <span className="text-label text-ink-mute">
-                        {t.lobby.reconnecting}
+                    )}
+                    {p.id === selfId && (
+                      <span className="text-[10px] uppercase tracking-[0.4px] text-brand">
+                        {t.lobby.youBadge}
                       </span>
                     )}
                   </div>
-                  {isHost && p.id !== selfId && (
-                    <PillButton
-                      variant="danger"
-                      size="sm"
-                      aria-label={`${t.lobby.kick} ${p.name}`}
-                      onClick={() => kickPlayer(p.id)}
-                    >
-                      {t.lobby.kick}
-                    </PillButton>
+                  {!p.connected && (
+                    <span className="text-label text-ink-mute">
+                      {t.lobby.reconnecting}
+                    </span>
                   )}
-                </motion.li>
-              ))}
-            </AnimatePresence>
+                </div>
+                {isHost && p.id !== selfId && (
+                  <PillButton
+                    variant="danger"
+                    size="sm"
+                    aria-label={`${t.lobby.kick} ${p.name}`}
+                    onClick={() => kickPlayer(p.id)}
+                  >
+                    {t.lobby.kick}
+                  </PillButton>
+                )}
+              </li>
+            ))}
           </ul>
         </section>
 

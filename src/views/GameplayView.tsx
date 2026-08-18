@@ -186,7 +186,7 @@ export function GameplayView() {
               aria-label={t.player.answerPlaceholder(i + 1)}
               rows={2}
               maxLength={160}
-              className="w-full bg-ink text-canvas rounded-card px-4 py-3 text-body placeholder:text-canvas/40 resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="w-full bg-ink rounded-card px-4 py-3 text-body placeholder:text-canvas/40 resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
           ))}
         </section>

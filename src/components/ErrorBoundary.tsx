@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
 
     return (
-      <div className="min-h-[100dvh] flex flex-col justify-center gap-4 px-rail max-w-md mx-auto text-ink">
+      <div className="min-h-dvh flex flex-col justify-center gap-4 px-rail max-w-md mx-auto text-ink">
         <span className="text-label uppercase text-accent-rose">
           Something broke
         </span>

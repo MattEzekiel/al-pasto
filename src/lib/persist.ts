@@ -10,7 +10,8 @@ import type { GameState } from "@/types/game";
  * host died. We therefore mirror on every mutation, fire-and-forget.
  */
 
-const KEY = (roomId: string) => `al-pasto:state:${roomId}`;
+const KEY: (roomId: string) => string = (roomId: string) =>
+  `al-pasto:state:${roomId}`;
 
 export async function mirrorState(state: GameState): Promise<void> {
   try {
@@ -22,7 +23,7 @@ export async function mirrorState(state: GameState): Promise<void> {
 
 export async function readMirror(roomId: string): Promise<GameState | null> {
   try {
-    const v = await get<GameState>(KEY(roomId));
+    const v: GameState | undefined = await get<GameState>(KEY(roomId));
     return v ?? null;
   } catch (err) {
     console.warn("[persist] read failed", err);

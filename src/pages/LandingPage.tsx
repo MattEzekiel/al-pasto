@@ -20,8 +20,8 @@ const RULES_HREFS: Record<Locale, string> = {
   en: "/how-to-play",
 };
 
-// ponytail: static card markup instead of GameCard — same tokens, no
-// framer-motion layout animation needed on a marketing page.
+// ponytail: static card markup instead of GameCard — same tokens, and the
+// hero deck is decorative (aria-hidden) so it needs none of the card plumbing.
 function HeroCards({ locale }: { locale: Locale }) {
   const t = (locale === "en" ? en : es).landing;
   return (

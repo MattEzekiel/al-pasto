@@ -1,5 +1,4 @@
-import { type HTMLMotionProps, motion } from "framer-motion";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 /**
  * `GameCard` — the only playing-card primitive. Tone switches between:
@@ -25,7 +24,7 @@ const TONE: Record<CardTone, string> = {
   featured: "bg-brand text-ink",
 };
 
-interface CardProps extends Omit<HTMLMotionProps<"div">, "children"> {
+interface CardProps extends Omit<ComponentPropsWithoutRef<"div">, "children"> {
   tone: CardTone;
   /** Render the card "face-down" with just the wordmark — for judging row. */
   faceDown?: boolean;
@@ -44,8 +43,7 @@ export function GameCard({
   ...rest
 }: CardProps) {
   return (
-    <motion.div
-      layout
+    <div
       className={[
         "relative flex flex-col justify-between",
         "rounded-card no-select",
@@ -78,7 +76,7 @@ export function GameCard({
           </div>
         </>
       )}
-    </motion.div>
+    </div>
   );
 }
 

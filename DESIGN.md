@@ -18,7 +18,7 @@ The brand voice is "off-the-record" — irreverent, unfiltered. The visual syste
 - Surface ladder is exactly three steps: `{colors.canvas}` → `{colors.surface.card}` → `{colors.surface.elevated}`. Anything beyond that is `bg-brand`.
 - All buttons are pill-shaped (`{rounded.pill}` — 9999px). All playing cards are `{rounded.card}` (16px).
 - Hairline `{colors.hairline}` (#2A2A2A) replaces shadow for card edges.
-- No animations longer than 400ms. The motion language is spring-stiff (Framer Motion `stiffness: 240–600`, `damping: 22–32`).
+- No animations longer than 400ms. The motion language is spring-stiff: `--ease-spring` (an overshoot cubic-bezier) for expressive moves, `ease-out` for everything else. CSS only - no animation library.
 
 ## Colors
 
@@ -135,7 +135,7 @@ The system has **no traditional drop shadow**. Depth is communicated through thr
 
 ### PillButton — `src/components/ui/PillButton.tsx`
 
-The single canonical button. Pill (`rounded-pill`), Inter 600 at 15px, +0.2px tracking. Default height 48px (`md`). The `whileTap={{ scale: 0.97 }}` press state is the only animation; **no hover state** is documented — the design system relies on color contrast for affordance.
+The single canonical button. Pill (`rounded-pill`), Inter 600 at 15px, +0.2px tracking. Default height 48px (`md`). The `active:scale-[0.97]` press state is the only animation; **no hover state** is documented — the design system relies on color contrast for affordance.
 
 Variants:
 
@@ -164,13 +164,18 @@ Inline teal chip — `accent-teal/15` background, `accent-teal` text, with a tin
 
 ## Motion
 
-Framer Motion only. Three documented patterns:
+CSS only. Every animation is a keyframe or a `transition-*` utility; the vocabulary lives in the `@theme` easing tokens and the `@utility` block of `src/index.css`. There is no drag anywhere - tapping a card in the hand carousel stages it.
 
-1. **Card drag (hand carousel).** Drag axis `y`. While dragging: `rotate: -3deg, scale: 1.04`. On drop above the -80px threshold, the card stages into the play zone via shared `layoutId`. Cards visually fade out (`opacity: 0, scale: 0.92`) from the hand once staged.
-2. **Card flip (judge view).** `[perspective:1000px]` on the wrapper; `rotateY: 0 → 180` on the inner. Spring (`stiffness: 240, damping: 24`). The faceDown face uses `[backface-visibility:hidden]`; the front face uses `[transform:rotateY(180deg)] [backface-visibility:hidden]`.
-3. **Screen transitions.** `AnimatePresence mode="wait"` with `opacity` + 6px `y` slide, 200ms duration. No screen ever crossfades for longer than 250ms.
+Four documented patterns:
 
-The press state on every PillButton is `whileTap: { scale: 0.97 }` with a 600-stiffness spring. The reveal card on `RevealView` pops in with a small `rotate: -2deg → 0`.
+1. **Enter (`screen-enter`).** `screen-fade-in` keyframe - `opacity` + 6px rise, 200ms `ease-out`, `both` fill. Used for screen transitions (the keyed wrapper in `App.tsx` remounts per phase), lobby roster rows, toasts, and the WinnerView header. Stagger with an arbitrary `animation-delay` property utility.
+2. **Exit (`fade-leave`).** `fade-lift-out` keyframe - fades up 4px over 160ms. Needs `useExitList` to keep the node mounted; wire `onAnimationEnd` to its dropper.
+3. **Card flip (judge view).** `perspective-[1000px]` on the wrapper, `transform-3d` + `transition-transform duration-300 ease-spring` on the inner, toggling `transform-[rotateY(0deg)]` / `transform-[rotateY(180deg)]`. Both faces `backface-hidden`; the back face is pre-rotated 180deg.
+4. **Card reveal (`card-reveal`).** `scale(0.92) rotate(-2deg)` to rest over 320ms on `--ease-spring`. RevealView's featured card only.
+
+The press state on every PillButton is `active:scale-[0.97]` with `transition duration-150`.
+
+All of the above inherits the `prefers-reduced-motion` kill-switch at the bottom of the utilities block in `src/index.css`.
 
 ## Do's and Don'ts
 

@@ -1,8 +1,8 @@
-import { motion } from "framer-motion";
 import { Avatar } from "@/components/ui/Avatar";
 import { PillButton } from "@/components/ui/PillButton";
-import { useT } from "@/i18n";
+import { type Strings, useT } from "@/i18n";
 import { useGameStore } from "@/store/useGameStore";
+import type { SanitizedGameState, SanitizedPlayer } from "@/types/game.ts";
 
 /**
  * Final celebration. The cobalt-violet brand stamp lives at full volume
@@ -11,38 +11,32 @@ import { useGameStore } from "@/store/useGameStore";
  * The only screen in the app permitted to use `bg-brand` as the canvas.
  */
 export function WinnerView() {
-  const t = useT();
-  const view = useGameStore((s) => s.view);
-  const leave = useGameStore((s) => s.leave);
+  const t: Strings = useT();
+  const view: SanitizedGameState | null = useGameStore((s) => s.view);
+  const leave: () => void = useGameStore((s) => s.leave);
   if (!view) return null;
 
-  const sorted = [...view.players].sort((a, b) => b.score - a.score);
-  const winner = sorted[0];
-  const winnerName = winner?.name ?? "—";
+  const sorted: SanitizedPlayer[] = [...view.players].sort(
+    (a, b) => b.score - a.score,
+  );
+  const winner: SanitizedPlayer = sorted[0];
+  const winnerName: string = winner?.name ?? "—";
 
   return (
-    <div className="min-h-[100dvh] bg-brand text-ink flex flex-col">
+    <div className="min-h-dvh bg-brand text-ink flex flex-col">
       <div className="mx-auto w-full max-w-lg flex-1 flex flex-col px-rail py-10">
-        <motion.header
-          initial={{ y: 12, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.4 }}
-          className="space-y-2"
-        >
+        <header className="space-y-2 screen-enter">
           <span className="text-label uppercase opacity-80">
             {t.winner.gameOver}
           </span>
           <h1 className="display text-display-xxl leading-none">
             {t.winner.wins(winnerName)}
           </h1>
-        </motion.header>
+        </header>
 
-        <motion.section
+        <section
           aria-label={t.winner.gameOver}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2 }}
-          className="mt-10 space-y-3"
+          className="mt-10 space-y-3 screen-enter [animation-delay:200ms]"
         >
           {sorted.map((p, i) => (
             <div
@@ -59,7 +53,7 @@ export function WinnerView() {
               </span>
             </div>
           ))}
-        </motion.section>
+        </section>
 
         <div className="mt-auto pt-10">
           <PillButton variant="inverted" size="lg" full onClick={leave}>

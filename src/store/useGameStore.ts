@@ -50,7 +50,7 @@ import type {
  * as the new host, then immediately broadcast the recovered state.
  */
 
-type Role = "host" | "peer";
+export type Role = "host" | "peer";
 
 interface GameStoreShape {
   /** Local identity */

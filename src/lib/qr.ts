@@ -20,7 +20,7 @@ export async function renderInviteQR(
 }
 
 export function inviteUrl(roomId: string): string {
-  const origin =
+  const origin: string =
     typeof window !== "undefined"
       ? window.location.origin
       : "https://al-pasto.vercel.app/";

@@ -7,7 +7,7 @@ Off-the-record multiplayer card game. Zero database, peer-hosted, mobile-first P
 - **Runtime:** React 19 + React Compiler, Vite, TypeScript strict.
 - **State:** Zustand. Three slices: `useGameStore` (host source-of-truth + peer view), `useNetworkStore` (socket lifecycle), `useUIStore` (drag/flip/toasts).
 - **Styling:** Tailwind v4 (CSS-first) via `@tailwindcss/vite`. Tokens live in the `@theme` block in `src/index.css` — there is no `tailwind.config.ts`. **Never inline hex** — every color/radius/typography ramp is a token.
-- **Motion:** Framer Motion for card drag, card flip (judge view), and screen transitions.
+- **Motion:** CSS only. Keyframes + `@utility` classes in `src/index.css` (`screen-enter`, `fade-leave`, `card-reveal`) and Tailwind `transition-*`. `src/lib/useExitList.ts` holds a removed node mounted so its exit animation can run - it is the AnimatePresence replacement. No animation library.
 - **Persistence:** `idb-keyval` mirrors the host state on every mutation (`src/lib/persist.ts`).
 - **Networking:** `socket.io-client` over a passthrough WebSocket. The server is dumb on purpose — it lives in the sibling repo `../al-pasto-signal` (its own git repo, deployed to Render). Run it from there: `pnpm dev` in `../al-pasto-signal`.
 
@@ -98,6 +98,7 @@ pnpm build             # tsc -b && vite build (+ SSR build + prerender)
 pnpm lint              # biome check .
 pnpm format            # biome check --write .
 pnpm validate:decks    # deck JSON sanity checks
+pnpm validate:exitlist # exit-list reconciliation check (src/lib/useExitList.ts)
 ```
 
 To run a real local match: open `pnpm dev` in three browser windows (or one phone + two tabs) and have one host + two joiners. The signaling server **must** be running.

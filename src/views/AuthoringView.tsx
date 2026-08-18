@@ -79,7 +79,7 @@ export function AuthoringView() {
             aria-label={t.authoring.placeholder(i + 1)}
             rows={2}
             maxLength={160}
-            className="w-full bg-surface-card hairline rounded-card px-4 py-3 text-body text-ink placeholder:text-ink-faint resize-none focus:outline-none focus-visible:border-ink"
+            className="w-full bg-surface-card hairline rounded-card px-4 py-3 text-body placeholder:text-ink-faint resize-none focus:outline-none focus-visible:border-ink"
           />
         ))}
       </div>

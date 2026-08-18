@@ -1,10 +1,10 @@
-import { motion } from "framer-motion";
 import { AppFrame } from "@/components/ui/AppFrame";
 import { Avatar } from "@/components/ui/Avatar";
 import { GameCard, PromptText } from "@/components/ui/GameCard";
 import { PillButton } from "@/components/ui/PillButton";
-import { useT } from "@/i18n";
-import { useGameStore } from "@/store/useGameStore";
+import { type Strings, useT } from "@/i18n";
+import { type Role, useGameStore } from "@/store/useGameStore";
+import type { SanitizedGameState, SanitizedPlayer } from "@/types/game.ts";
 
 /**
  * Post-judging beat. Surfaces the winning submission as a cobalt-violet
@@ -12,9 +12,9 @@ import { useGameStore } from "@/store/useGameStore";
  * to draw the next round.
  */
 export function RevealView() {
-  const t = useT();
-  const view = useGameStore((s) => s.view);
-  const role = useGameStore((s) => s.role);
+  const t: Strings = useT();
+  const view: SanitizedGameState | null = useGameStore((s) => s.view);
+  const role: Role = useGameStore((s) => s.role);
   const advanceRound = useGameStore((s) => s.advanceRound);
 
   if (!view) return null;
@@ -22,8 +22,10 @@ export function RevealView() {
   const winnerSub = round.anonymous.find(
     (s) => s.id === round.winnerSubmissionId,
   );
-  const winner = view.players.find((p) => p.id === round.winnerPlayerId);
-  const winnerName = winner?.name ?? "—";
+  const winner: SanitizedPlayer | undefined = view.players.find(
+    (p) => p.id === round.winnerPlayerId,
+  );
+  const winnerName: string = winner?.name ?? "—";
 
   return (
     <AppFrame>
@@ -43,16 +45,11 @@ export function RevealView() {
           </div>
         )}
 
-        <motion.div
-          initial={{ scale: 0.92, opacity: 0, rotate: -2 }}
-          animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          transition={{ type: "spring", stiffness: 220, damping: 22 }}
-          className="flex justify-center"
-        >
+        <div className="flex justify-center card-reveal">
           <GameCard tone="featured" meta={t.reveal.winnerTag}>
             {winnerSub?.cards.map((c) => c.text).join(" + ")}
           </GameCard>
-        </motion.div>
+        </div>
 
         {winner && (
           <div className="flex items-center justify-center gap-3">

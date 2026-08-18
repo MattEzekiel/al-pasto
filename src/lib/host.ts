@@ -84,9 +84,9 @@ const newId = (prefix: string) =>
   `${prefix}-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
 
 export function shuffle<T>(input: readonly T[]): T[] {
-  const arr = [...input];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+  const arr: T[] = [...input];
+  for (let i: number = arr.length - 1; i > 0; i--) {
+    const j: number = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
@@ -118,12 +118,14 @@ export function createInitialState(args: {
   host: Pick<Player, "id" | "name" | "socketId">;
   settings?: GameSettings;
 }): GameState {
-  const settings = args.settings ?? defaultSettings();
+  const settings: GameSettings = args.settings ?? defaultSettings();
   const { black, white } = deckFor(settings.locale, settings.country ?? null);
   // Custom mode builds its black deck later (host-authored at start, or after
   // the authoring phase). Blank white answers are typed — no dealt deck.
-  const builtInBlack = settings.blackCards === "deck" ? shuffle(black) : [];
-  const builtInWhite = settings.whiteCards === "blank" ? [] : shuffle(white);
+  const builtInBlack: BlackCard[] =
+    settings.blackCards === "deck" ? shuffle(black) : [];
+  const builtInWhite: WhiteCard[] =
+    settings.whiteCards === "blank" ? [] : shuffle(white);
   return {
     roomId: args.roomId,
     version: 1,

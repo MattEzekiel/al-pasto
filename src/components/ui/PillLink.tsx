@@ -2,8 +2,7 @@ import type { ComponentPropsWithoutRef } from "react";
 
 /**
  * Anchor twin of `PillButton` for the prerendered marketing pages. Plain
- * `<a>` on purpose: full-page navigations serve the static HTML, and the
- * component stays SSR-pure (no framer-motion).
+ * `<a>` on purpose: full-page navigations serve the static HTML.
  */
 type Variant = "primary" | "ghost";
 

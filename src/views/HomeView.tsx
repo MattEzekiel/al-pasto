@@ -192,7 +192,7 @@ export function HomeView({ joinHint }: { joinHint?: string }) {
                 aria-label={t.home.name}
                 autoComplete="nickname"
                 maxLength={24}
-                className="mt-2 w-full h-12 bg-surface-card hairline rounded-card px-4 text-body text-ink placeholder:text-ink-faint focus:outline-none focus-visible:border-ink"
+                className="mt-2 w-full h-12 bg-surface-card hairline rounded-card px-4 text-body placeholder:text-ink-faint focus:outline-none focus-visible:border-ink"
               />
             </label>
 
@@ -208,7 +208,7 @@ export function HomeView({ joinHint }: { joinHint?: string }) {
                   spellCheck={false}
                   maxLength={8}
                   inputMode="text"
-                  className="mt-2 w-full h-12 bg-surface-card hairline rounded-card px-4 text-body text-ink placeholder:text-ink-faint tracking-[0.4em] uppercase focus:outline-none focus-visible:border-ink"
+                  className="mt-2 w-full h-12 bg-surface-card hairline rounded-card px-4 text-body placeholder:text-ink-faint tracking-[0.4em] uppercase focus:outline-none focus-visible:border-ink"
                 />
               </label>
             )}
@@ -239,7 +239,7 @@ export function HomeView({ joinHint }: { joinHint?: string }) {
               type="button"
               disabled={pendingRoom}
               onClick={() => setMode("select")}
-              className="block w-full text-center text-label uppercase text-ink-mute py-3 focus:outline-none focus-visible:text-ink disabled:opacity-50"
+              className="block w-full text-center text-label uppercase py-3 focus:outline-none focus-visible:text-ink disabled:opacity-50"
             >
               {t.home.back}
             </button>
@@ -391,7 +391,7 @@ export function HomeView({ joinHint }: { joinHint?: string }) {
               type="button"
               disabled={pendingRoom}
               onClick={() => setMode("create")}
-              className="block w-full text-center text-label uppercase text-ink-mute py-3 focus:outline-none focus-visible:text-ink disabled:opacity-50"
+              className="block w-full text-center text-label uppercase py-3 focus:outline-none focus-visible:text-ink disabled:opacity-50"
             >
               {t.home.back}
             </button>

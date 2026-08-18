@@ -13,7 +13,7 @@ export function Avatar({
   /** "judge" gives a cobalt-violet ring; "hairline" is the default. */
   ring?: "hairline" | "judge" | "host";
 }) {
-  const initials = name
+  const initials: string = name
     .split(/\s+/)
     .map((s) => s[0])
     .filter(Boolean)

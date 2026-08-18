@@ -19,8 +19,8 @@ export function anonymizeSubmissions(
     cards: s.cards,
   }));
   // Fisher–Yates
-  for (let i = anon.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+  for (let i: number = anon.length - 1; i > 0; i--) {
+    const j: number = Math.floor(Math.random() * (i + 1));
     [anon[i], anon[j]] = [anon[j], anon[i]];
   }
   return anon;

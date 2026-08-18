@@ -1,8 +1,9 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { FloatingSupport } from "@/components/ui/FloatingSupport";
+import { useExitList } from "@/lib/useExitList";
 import { useGameStore } from "@/store/useGameStore";
-import { useUIStore } from "@/store/useUIStore";
+import { type Toast, useUIStore } from "@/store/useUIStore";
+import type { SanitizedGameState } from "@/types/game.ts";
 import { AuthoringView } from "@/views/AuthoringView";
 import { GameplayView } from "@/views/GameplayView";
 import { HomeView } from "@/views/HomeView";
@@ -64,9 +65,10 @@ function readJoinHint(): string | null {
 }
 
 export default function App() {
-  const view = useGameStore((s) => s.view);
-  const hasRoom = !!useGameStore((s) => s.roomId);
-  const toasts = useUIStore((s) => s.toasts);
+  const view: SanitizedGameState | null = useGameStore((s) => s.view);
+  const hasRoom: boolean = !!useGameStore((s) => s.roomId);
+  const toasts: Toast[] = useUIStore((s) => s.toasts);
+  const [items, dropToast] = useExitList(toasts);
 
   const screen = useMemo(
     () => pickScreen(view?.phase, hasRoom),
@@ -83,16 +85,13 @@ export default function App() {
     }
   }, [hasRoom]);
 
-  const Screen = SCREENS[screen];
+  const Screen: () => React.ReactNode = SCREENS[screen];
 
   return (
     <>
       {/*
-       * Render the phase-driven screen directly. We deliberately do NOT wrap
-       * this in `AnimatePresence mode="wait"`: under React 19 StrictMode a
-       * keyed screen swap could leave the entering element stuck at its
-       * `initial` opacity:0 (mounted but invisible -> blank screen). A subtle
-       * per-screen fade lives in each view instead.
+       * Render the phase-driven screen directly. The keyed wrapper remounts on
+       * every phase change, which re-fires the `screen-enter` CSS animation.
        */}
       <div key={screen} className="screen-enter">
         {Screen()}
@@ -102,27 +101,24 @@ export default function App() {
 
       {/* Toast tray */}
       <div className="fixed top-3 inset-x-0 mx-auto max-w-md px-rail flex flex-col gap-2 pointer-events-none z-50">
-        <AnimatePresence>
-          {toasts.map((t) => (
-            <motion.div
-              key={t.id}
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className={[
-                "pointer-events-auto rounded-card hairline bg-surface-card px-4 py-3",
-                "text-body",
-                t.kind === "danger" && "border-accent-rose text-accent-rose",
-                t.kind === "warn" && "border-accent-amber text-accent-amber",
-                t.kind === "success" && "border-accent-teal text-accent-teal",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              {t.text}
-            </motion.div>
-          ))}
-        </AnimatePresence>
+        {items.map(({ item: t, key, leaving }) => (
+          <div
+            key={key}
+            onAnimationEnd={() => leaving && dropToast(key)}
+            className={[
+              "pointer-events-auto rounded-card hairline bg-surface-card px-4 py-3",
+              "text-body",
+              leaving ? "fade-leave" : "screen-enter",
+              t.kind === "danger" && "border-accent-rose text-accent-rose",
+              t.kind === "warn" && "border-accent-amber text-accent-amber",
+              t.kind === "success" && "border-accent-teal text-accent-teal",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            {t.text}
+          </div>
+        ))}
       </div>
     </>
   );

@@ -39,7 +39,7 @@ export function writeStoredCountry(code: CountryCode): void {
  */
 export function detectCountry(): CountryCode | null {
   if (typeof navigator === "undefined") return null;
-  const tags = navigator.languages?.length
+  const tags: ReadonlyArray<string> = navigator.languages?.length
     ? navigator.languages
     : [navigator.language];
   for (const tag of tags) {

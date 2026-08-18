@@ -1,4 +1,3 @@
-import { type HTMLMotionProps, motion } from "framer-motion";
 import { type ComponentPropsWithoutRef, forwardRef } from "react";
 
 /**
@@ -15,12 +14,11 @@ import { type ComponentPropsWithoutRef, forwardRef } from "react";
 type Variant = "primary" | "inverted" | "ghost" | "danger";
 type Size = "md" | "lg" | "sm";
 
-type Props = HTMLMotionProps<"button"> &
-  Pick<ComponentPropsWithoutRef<"button">, "type"> & {
-    variant?: Variant;
-    size?: Size;
-    full?: boolean;
-  };
+type Props = ComponentPropsWithoutRef<"button"> & {
+  variant?: Variant;
+  size?: Size;
+  full?: boolean;
+};
 
 const VARIANT: Record<Variant, string> = {
   primary:
@@ -49,15 +47,13 @@ export const PillButton = forwardRef<HTMLButtonElement, Props>(
     ref,
   ) {
     return (
-      <motion.button
+      <button
         ref={ref}
-        whileTap={{ scale: 0.97 }}
-        transition={{ type: "spring", stiffness: 600, damping: 30 }}
         className={[
           "inline-flex items-center justify-center gap-2",
           "rounded-pill no-select",
           "font-semibold tracking-[0.2px]",
-          "transition-colors duration-150",
+          "transition duration-150 active:scale-[0.97]",
           "disabled:opacity-50 disabled:cursor-not-allowed",
           full ? "w-full" : "",
           VARIANT[variant],
@@ -67,7 +63,7 @@ export const PillButton = forwardRef<HTMLButtonElement, Props>(
         {...rest}
       >
         {children}
-      </motion.button>
+      </button>
     );
   },
 );
