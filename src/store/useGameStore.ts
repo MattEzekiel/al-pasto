@@ -6,32 +6,38 @@ import {
   addPlayer,
   castVote,
   createInitialState,
+  dropPlayer,
   endRound,
   expireSubmissions,
   judgePick,
   kick,
   markConnection,
+  rebuildFromView,
+  reclaimHand,
+  reconcileRoster,
   resolveTieBreaker,
   setHostPrompts,
+  settleRound,
   startGame,
   startNextRound,
   submit,
   submitAuthoredBlack,
   updateSettings,
 } from "@/lib/host";
+import { clampText, MAX_NAME_LENGTH } from "@/lib/limits";
 import type { CortaSocket } from "@/lib/network";
 import { mirrorState, readMirror } from "@/lib/persist";
+import { clearSession, readSession, writeSession } from "@/lib/session";
 import { useNetworkStore } from "@/store/useNetworkStore";
 import { useUIStore } from "@/store/useUIStore";
 import type {
-  ClientToServer,
   GameSettings,
   GameState,
-  NetworkPayload,
   PlayerId,
   RoomId,
+  Roster,
   SanitizedGameState,
-  Submission,
+  ServerToClient,
   WhiteCard,
 } from "@/types/game";
 
@@ -46,8 +52,10 @@ import type {
  * IndexedDB, and broadcasts. Peers are pure receivers: they accept
  * `state/broadcast` and `state/private` and store the result.
  *
- * Failover: on `host/promote`, we read the IndexedDB mirror and re-mount
- * as the new host, then immediately broadcast the recovered state.
+ * Failover: on `host/promote`, the promoted peer rebuilds the host state
+ * from its last public view + its own hand + the server roster, then
+ * broadcasts it. The IndexedDB mirror only restores the SAME device's host
+ * after a reload (`room/rejoined`).
  */
 
 export type Role = "host" | "peer";
@@ -65,14 +73,21 @@ interface GameStoreShape {
   /** Settings chosen at create time, consumed when `room/created` arrives. */
   pendingSettings: GameSettings | null;
 
+  /** The host's socket dropped and is inside its grace window. */
+  hostAway: boolean;
+
   /** Peer-side projection — what everyone but the host actually reads. */
   view: SanitizedGameState | null;
 
   /** Private hand (peer-side). For the host, the hand lives inside hostState. */
   privateHand: WhiteCard[];
 
+  sentPrompts: string[] | null;
+
   /* lifecycle */
   bindSocket: () => void;
+  /** Reattach to the saved session (page reload). No-op without a session. */
+  resume: () => void;
   createRoom: (name: string, settings: GameSettings) => void;
   joinRoom: (roomId: RoomId, name: string) => void;
   leave: () => void;
@@ -109,9 +124,20 @@ export const useGameStore = create<GameStoreShape>()(
     /** The socket whose handlers are already wired — connect() reuses sockets. */
     let boundSocket: CortaSocket | null = null;
 
+    let hostBacklog: ServerToClient[] | null = null;
+    let acceptAnyVersion = false;
+    let joiningRoom = false;
+
+    const clearSentOutsideAuthoring = (phase: GameState["phase"]) =>
+      phase === "authoring" ? {} : { sentPrompts: null };
+
     /** Persist + broadcast after every host-side mutation. */
     const commitHost = (next: GameState) => {
-      set({ hostState: next, view: sanitizeState(next) });
+      set({
+        hostState: next,
+        view: sanitizeState(next),
+        ...clearSentOutsideAuthoring(next.phase),
+      });
       mirrorState(next);
 
       const socket = useNetworkStore.getState().socket;
@@ -130,65 +156,199 @@ export const useGameStore = create<GameStoreShape>()(
       }
     };
 
+    const homeState = {
+      selfId: null,
+      roomId: null,
+      role: "peer" as Role,
+      hostState: null,
+      view: null,
+      privateHand: [] as WhiteCard[],
+      hostAway: false,
+      sentPrompts: null,
+    };
+
+    const resetToHome = () => {
+      hostBacklog = null;
+      acceptAnyVersion = false;
+      joiningRoom = false;
+      clearSession();
+      useUIStore.getState().setPendingRoom(false);
+      useNetworkStore.getState().disconnect();
+      set(homeState);
+    };
+
+    const resyncWithHost = () => {
+      const socket = useNetworkStore.getState().socket;
+      socket?.send({
+        t: "action/reclaim-hand",
+        cardIds: get().privateHand.map((c) => c.id),
+      });
+      const { sentPrompts, view } = get();
+      if (sentPrompts && view?.phase === "authoring") {
+        socket?.send({ t: "action/author-black", prompts: sentPrompts });
+      }
+    };
+
+    const resendUnconfirmedPrompts = (view: SanitizedGameState) => {
+      const { sentPrompts, selfId } = get();
+      const self = view.players.find((p) => p.id === selfId);
+      if (sentPrompts && view.phase === "authoring" && self && !self.authored) {
+        useNetworkStore
+          .getState()
+          .socket?.send({ t: "action/author-black", prompts: sentPrompts });
+      }
+    };
+
+    const adoptHost = (state: GameState): GameState => {
+      const me = get().selfId;
+      const socketId = useNetworkStore.getState().socket?.id;
+      return {
+        ...state,
+        players: state.players.map((p) => ({
+          ...p,
+          isHost: p.id === me,
+          socketId: p.id === me && socketId ? socketId : p.socketId,
+        })),
+      };
+    };
+
+    const becomeHost = (state: GameState) => {
+      const { selfId, sentPrompts } = get();
+      set({ role: "host", hostAway: false });
+      commitHost(
+        selfId && sentPrompts
+          ? submitAuthoredBlack(state, {
+              playerId: selfId,
+              prompts: sentPrompts,
+            })
+          : state,
+      );
+      const queued = hostBacklog ?? [];
+      hostBacklog = null;
+      for (const msg of queued) handleHostMessage(msg);
+    };
+
     /** Host-side handler for inbound server messages. */
-    const handleHostMessage = (msg: NetworkPayload) => {
+    const handleHostMessage = (msg: ServerToClient) => {
       const state = get().hostState;
-      if (!state) return;
+      if (!state) {
+        hostBacklog?.push(msg);
+        return;
+      }
 
       switch (msg.t) {
         case "peer/joined": {
-          const next = addPlayer(state, {
-            id: msg.playerId,
-            name: msg.name,
-            socketId: msg.socketId,
-          });
-          commitHost(next);
+          commitHost(
+            addPlayer(state, {
+              id: msg.playerId,
+              name: msg.name,
+              socketId: msg.socketId,
+            }),
+          );
           return;
         }
         case "peer/left": {
-          // Mark offline rather than remove — preserves their score until kicked.
-          commitHost(markConnection(state, msg.playerId, false));
+          commitHost(settleRound(markConnection(state, msg.playerId, false)));
+          return;
+        }
+        case "peer/rejoined": {
+          commitHost(markConnection(state, msg.playerId, true));
+          return;
+        }
+        case "peer/gone": {
+          commitHost(dropPlayer(state, msg.playerId));
           return;
         }
         case "action/submit": {
-          commitHost(submit(state, msg.submission));
+          commitHost(submit(state, { playerId: msg.from, cards: msg.cards }));
           return;
         }
         case "action/author-black": {
           commitHost(
             submitAuthoredBlack(state, {
-              playerId: msg.playerId,
+              playerId: msg.from,
               prompts: msg.prompts,
             }),
           );
           return;
         }
         case "action/pick": {
+          if (msg.from !== state.round.judgeId) return;
           commitHost(judgePick(state, msg.submissionId));
           return;
         }
         case "action/vote": {
           commitHost(
             castVote(state, {
-              voterId: msg.voterId,
+              voterId: msg.from,
               submissionId: msg.submissionId,
             }),
           );
           return;
         }
+        case "action/reclaim-hand": {
+          commitHost(reclaimHand(state, msg.from, msg.cardIds));
+          return;
+        }
         default:
-        // Host receives broadcast/private as well (the server fan-outs to
-        // everyone in the room) — safe to ignore.
       }
     };
 
+    /** Rebuild the host from the last public view when this peer is promoted. */
+    const promoteSelf = (roster: Roster, roomId: RoomId, force?: true) => {
+      const me = get().selfId;
+      if (!me) return;
+      const view = get().view;
+      if (!view && !force) {
+        useNetworkStore.getState().socket?.send({ t: "host/decline" });
+        return;
+      }
+      const rebuilt = view
+        ? rebuildFromView(view, me, get().privateHand, roster)
+        : reconcileRoster(
+            createInitialState({
+              roomId,
+              host: {
+                id: me,
+                name: roster.find((r) => r.playerId === me)?.name ?? "",
+                socketId: "",
+              },
+            }),
+            roster,
+          );
+      becomeHost(adoptHost(rebuilt));
+    };
+
+    /** Same-device host coming back: in-memory state first, then the mirror. */
+    const resumeHost = async (roomId: RoomId, roster: Roster) => {
+      hostBacklog = [];
+      const recovered = get().hostState ?? (await readMirror(roomId));
+      if (!recovered) {
+        get().leave();
+        return;
+      }
+      becomeHost(adoptHost(reconcileRoster(recovered, roster)));
+    };
+
     /** Peer-side handler. */
-    const handlePeerMessage = (msg: NetworkPayload) => {
+    const handlePeerMessage = (msg: ServerToClient) => {
       switch (msg.t) {
         case "state/broadcast": {
           const current = get().view;
-          if (current && msg.state.version <= current.version) return;
-          set({ view: msg.state });
+          if (
+            current &&
+            !acceptAnyVersion &&
+            msg.state.version <= current.version
+          )
+            return;
+          acceptAnyVersion = false;
+          const wasAway = get().hostAway;
+          set({
+            view: msg.state,
+            hostAway: false,
+            ...clearSentOutsideAuthoring(msg.state.phase),
+          });
+          if (wasAway) resendUnconfirmedPrompts(msg.state);
           return;
         }
         case "state/private": {
@@ -197,51 +357,28 @@ export const useGameStore = create<GameStoreShape>()(
           return;
         }
         case "host/promote": {
-          void promoteSelfToHost(msg.roomId);
+          promoteSelf(msg.roster, msg.roomId, msg.force);
+          return;
+        }
+        case "host/changed": {
+          if (get().role === "peer") {
+            acceptAnyVersion = true;
+            resyncWithHost();
+          }
+          return;
+        }
+        case "host/away": {
+          set({ hostAway: true });
           return;
         }
         case "room/terminated": {
-          // Everyone goes back to home.
           const ui = useUIStore.getState();
-          const errors = getStrings(ui.locale).errors;
-          ui.toast({
-            kind: "warn",
-            text:
-              msg.reason === "kicked"
-                ? errors.kicked
-                : msg.reason === "host-gone"
-                  ? errors.terminatedHostGone
-                  : errors.terminatedQuorum,
-          });
-          get().leave();
+          ui.toast({ kind: "warn", text: getStrings(ui.locale).errors.kicked });
+          resetToHome();
           return;
         }
         default:
       }
-    };
-
-    /** Failover: read mirror + remount as host. */
-    const promoteSelfToHost = async (roomId: RoomId) => {
-      const recovered = await readMirror(roomId);
-      if (!recovered) {
-        // Catastrophic — no local state. Best effort: hard-leave.
-        get().leave();
-        return;
-      }
-      const me = get().selfId;
-      const socket = useNetworkStore.getState().socket;
-      const promoted: GameState = {
-        ...recovered,
-        version: recovered.version + 1,
-        players: recovered.players.map((p) => ({
-          ...p,
-          isHost: p.id === me,
-          // socketId is stale on a recovered mirror — repair our own.
-          socketId: p.id === me && socket?.id ? socket.id : p.socketId,
-        })),
-      };
-      set({ role: "host", hostState: promoted });
-      commitHost(promoted);
     };
 
     /* ---------------------------------------------------------- */
@@ -257,6 +394,8 @@ export const useGameStore = create<GameStoreShape>()(
       pendingSettings: null,
       view: null,
       privateHand: [],
+      hostAway: false,
+      sentPrompts: null,
 
       bindSocket: () => {
         const socket = useNetworkStore.getState().connect();
@@ -265,6 +404,7 @@ export const useGameStore = create<GameStoreShape>()(
 
         // Server unreachable while a join/create is in flight → fail fast, once.
         socket.onConnectError(() => {
+          joiningRoom = false;
           const ui = useUIStore.getState();
           if (!ui.pendingRoom) return; // fires on every retry; pendingRoom is the once-guard
           ui.setPendingRoom(false);
@@ -276,17 +416,10 @@ export const useGameStore = create<GameStoreShape>()(
           useNetworkStore.getState().disconnect();
         });
 
-        // "connect" while roomId is set can only be a RE-connect (roomId is
-        // set only after room/created|joined). The passthrough keeps no state
-        // across restarts, so the room is unrecoverable — bounce to Home.
         socket.onConnect(() => {
-          if (!get().roomId) return;
-          const ui = useUIStore.getState();
-          ui.toast({
-            kind: "warn",
-            text: getStrings(ui.locale).errors.roomNotFound,
-          });
-          get().leave();
+          const session = readSession();
+          if (!session || joiningRoom) return;
+          socket.send({ t: "room/rejoin", ...session });
         });
 
         socket.on((msg) => {
@@ -297,8 +430,20 @@ export const useGameStore = create<GameStoreShape>()(
           handlePeerMessage(msg);
 
           // Bootstrap messages — handled regardless of role.
+          if (
+            msg.t === "room/created" ||
+            msg.t === "room/joined" ||
+            msg.t === "error"
+          ) {
+            joiningRoom = false;
+          }
           if (msg.t === "room/created") {
             useUIStore.getState().setPendingRoom(false);
+            writeSession({
+              roomId: msg.roomId,
+              playerId: msg.selfId,
+              token: msg.token,
+            });
             set({ roomId: msg.roomId, selfId: msg.selfId, role: "host" });
             const name = get().selfName ?? "Host";
             const hostState = createInitialState({
@@ -310,13 +455,36 @@ export const useGameStore = create<GameStoreShape>()(
           }
           if (msg.t === "room/joined") {
             useUIStore.getState().setPendingRoom(false);
+            writeSession({
+              roomId: msg.roomId,
+              playerId: msg.selfId,
+              token: msg.token,
+            });
             set({
               roomId: msg.roomId,
               selfId: msg.selfId,
               role: msg.host === msg.selfId ? "host" : "peer",
             });
           }
-          if (msg.t === "error") {
+          if (msg.t === "room/rejoined") {
+            useUIStore.getState().setPendingRoom(false);
+            const isHost = msg.host === msg.selfId;
+            set({
+              roomId: msg.roomId,
+              selfId: msg.selfId,
+              role: isHost ? "host" : "peer",
+            });
+            if (isHost) void resumeHost(msg.roomId, msg.roster);
+            else resyncWithHost();
+          }
+          if (msg.t === "error" && msg.code === "no-such-session") {
+            const ui = useUIStore.getState();
+            ui.toast({
+              kind: "warn",
+              text: getStrings(ui.locale).errors.sessionExpired,
+            });
+            resetToHome();
+          } else if (msg.t === "error") {
             const ui = useUIStore.getState();
             ui.setPendingRoom(false);
             const errors = getStrings(ui.locale).errors;
@@ -325,13 +493,21 @@ export const useGameStore = create<GameStoreShape>()(
               text:
                 msg.code === "no-such-room"
                   ? errors.roomNotFound
-                  : errors.handlerFailed(msg.message),
+                  : errors.handlerFailed,
             });
           }
         });
       },
 
-      createRoom: (name, settings) => {
+      resume: () => {
+        if (!readSession()) return;
+        useUIStore.getState().setPendingRoom(true);
+        get().bindSocket();
+      },
+
+      createRoom: (rawName, settings) => {
+        const name = clampText(rawName.trim(), MAX_NAME_LENGTH);
+        joiningRoom = true;
         useUIStore.getState().setPendingRoom(true);
         set({ selfName: name, pendingSettings: settings });
         get().bindSocket();
@@ -340,7 +516,9 @@ export const useGameStore = create<GameStoreShape>()(
           .socket?.send({ t: "room/create", name, settings });
       },
 
-      joinRoom: (roomId, name) => {
+      joinRoom: (roomId, rawName) => {
+        const name = clampText(rawName.trim(), MAX_NAME_LENGTH);
+        joiningRoom = true;
         useUIStore.getState().setPendingRoom(true);
         set({ selfName: name });
         get().bindSocket();
@@ -350,16 +528,8 @@ export const useGameStore = create<GameStoreShape>()(
       },
 
       leave: () => {
-        useUIStore.getState().setPendingRoom(false);
-        useNetworkStore.getState().disconnect();
-        set({
-          selfId: null,
-          roomId: null,
-          role: "peer",
-          hostState: null,
-          view: null,
-          privateHand: [],
-        });
+        useNetworkStore.getState().socket?.send({ t: "room/leave" });
+        resetToHome();
       },
 
       setSettings: (patch) => {
@@ -383,7 +553,12 @@ export const useGameStore = create<GameStoreShape>()(
 
       pick: (submissionId) => {
         const state = get().hostState;
-        if (!state) return;
+        if (!state) {
+          useNetworkStore
+            .getState()
+            .socket?.send({ t: "action/pick", submissionId });
+          return;
+        }
         commitHost(judgePick(state, submissionId));
       },
 
@@ -432,11 +607,7 @@ export const useGameStore = create<GameStoreShape>()(
           ),
         }));
 
-        const wireSub: Omit<Submission, "id"> = { playerId: me, cards };
-        useNetworkStore.getState().socket?.send({
-          t: "action/submit",
-          submission: wireSub,
-        } as ClientToServer);
+        useNetworkStore.getState().socket?.send({ t: "action/submit", cards });
       },
 
       vote: (submissionId) => {
@@ -453,12 +624,14 @@ export const useGameStore = create<GameStoreShape>()(
 
         useNetworkStore
           .getState()
-          .socket?.send({ t: "action/vote", voterId: me, submissionId });
+          .socket?.send({ t: "action/vote", submissionId });
       },
 
       authorBlack: (prompts) => {
         const me = get().selfId;
         if (!me) return;
+
+        set({ sentPrompts: prompts });
 
         if (get().role === "host") {
           const state = get().hostState;
@@ -469,7 +642,7 @@ export const useGameStore = create<GameStoreShape>()(
 
         useNetworkStore
           .getState()
-          .socket?.send({ t: "action/author-black", playerId: me, prompts });
+          .socket?.send({ t: "action/author-black", prompts });
       },
 
       __setHostState: (state) =>
@@ -487,6 +660,16 @@ export function useSelfPlayer() {
     if (!s.view || !s.selfId) return null;
     return s.view.players.find((p) => p.id === s.selfId) ?? null;
   });
+}
+
+/**
+ * True while an action sent now would be lost: the host is inside its grace
+ * window or this client's own socket is reconnecting.
+ */
+export function useLinkDown(): boolean {
+  const hostAway = useGameStore((s) => s.hostAway && s.role === "peer");
+  const reconnecting = useNetworkStore((s) => s.status === "reconnecting");
+  return hostAway || reconnecting;
 }
 
 /** Hand selector — host reads from hostState; peer reads from privateHand. */

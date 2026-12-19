@@ -83,6 +83,7 @@ export interface Strings {
     hostBadge: string;
     youBadge: string;
     reconnecting: string;
+    waitingBadge: string;
     kick: string;
     start: string;
     waiting: string;
@@ -115,6 +116,9 @@ export interface Strings {
     /** Wait screen shown after you submit / when you're the judge. */
     waitingTitle: string;
     submittedWaiting: string;
+    /** Late joiner sitting out the current round. */
+    waitingNextTitle: string;
+    waitingNext: string;
     playersProgress: (a: number, b: number) => string;
     cardsProgress: (a: number, b: number) => string;
     /** Blank (typed) white answers. */
@@ -151,12 +155,16 @@ export interface Strings {
     wins: (name: string) => string;
     back: string;
   };
+  /** Connection banners shown over any screen. */
+  game: {
+    hostAway: string;
+    reconnecting: string;
+  };
   errors: {
     roomNotFound: string;
-    handlerFailed: (m: string) => string;
-    terminatedQuorum: string;
-    terminatedHostGone: string;
+    handlerFailed: string;
     kicked: string;
+    sessionExpired: string;
     serverUnreachable: string;
   };
   /** Prerendered marketing landing (/juego). SSR-pure — no runtime values. */

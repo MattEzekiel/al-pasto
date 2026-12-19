@@ -86,6 +86,7 @@ const es: Strings = {
     hostBadge: "anfitrión",
     youBadge: "vos",
     reconnecting: "reconectando…",
+    waitingBadge: "entra en la próxima ronda",
     kick: "Echar",
     start: "Empezar la partida",
     waiting: "Esperando al anfitrión…",
@@ -123,6 +124,8 @@ const es: Strings = {
     cardCount: (n) => (n === 1 ? "1 carta" : `${n} cartas`),
     waitingTitle: "Están cayendo las cartas.",
     submittedWaiting: "Jugaste. Esperando al resto…",
+    waitingNextTitle: "Entrás en la próxima ronda",
+    waitingNext: "Ya tenés tus cartas. Esperá a que termine esta ronda.",
     playersProgress: (a, b) => `${a} de ${b} jugadores`,
     cardsProgress: (a, b) => `${a}/${b} cartas`,
     yourAnswer: "Tu respuesta",
@@ -158,14 +161,15 @@ const es: Strings = {
     wins: (name) => `Ganó ${name}.`,
     back: "Volver al inicio",
   },
+  game: {
+    hostAway: "Se cortó el anfitrión. Esperando que vuelva…",
+    reconnecting: "Reconectando…",
+  },
   errors: {
     roomNotFound: "La sala no existe.",
-    handlerFailed: (m) => `Falló el handler: ${m}`,
-    terminatedQuorum:
-      "Quedaron menos de tres jugadores. Se terminó la partida.",
-    terminatedHostGone:
-      "El anfitrión se fue y no se pudo reasignar. Volvé al inicio.",
+    handlerFailed: "Algo salió mal. Probá de nuevo.",
     kicked: "Te expulsaron de la sala.",
+    sessionExpired: "Tu sesión en la sala venció. Volvé a entrar.",
     serverUnreachable:
       "No se pudo conectar con el servidor. Probá de nuevo en un momento.",
   },

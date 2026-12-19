@@ -1,26 +1,19 @@
 import type { Socket } from "socket.io-client";
 import { io } from "socket.io-client";
-import type { ClientToServer, NetworkPayload } from "@/types/game";
+import type { ClientToServer, ServerToClient } from "@/types/game";
 
 /**
  * Thin typed wrapper around socket.io-client.
  *
- * The server is a passthrough: it knows about `room:create`, `room:join`,
- * `host:kick`, and host promotion — everything else is a forwarded
- * payload. The wire vocabulary uses a single `msg` channel carrying a
- * tagged-union `NetworkPayload`.
+ * The wire vocabulary uses a single `msg` channel: outbound is the
+ * `ClientToServer` union, inbound the `ServerToClient` union.
  */
 
 const URL = import.meta.env.VITE_SIGNAL_URL ?? "http://localhost:3001";
 
 export interface CortaSocket {
   send(msg: ClientToServer): void;
-  /**
-   * The server is a passthrough, so the host also receives the
-   * `ClientToServer` action packets peers send — inbound is the full
-   * `NetworkPayload` union, not just `ServerToClient`.
-   */
-  on(handler: (msg: NetworkPayload) => void): () => void;
+  on(handler: (msg: ServerToClient) => void): () => void;
   onConnect(handler: () => void): () => void;
   onConnectError(handler: (err: Error) => void): () => void;
   onDisconnect(handler: (reason: string) => void): () => void;
@@ -44,7 +37,7 @@ export function connect(): CortaSocket {
       socket.emit("msg", msg);
     },
     on(handler) {
-      const wrapped = (msg: NetworkPayload) => handler(msg);
+      const wrapped = (msg: ServerToClient) => handler(msg);
       socket.on("msg", wrapped);
       return () => socket.off("msg", wrapped);
     },

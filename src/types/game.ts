@@ -46,6 +46,8 @@ export interface Player {
   isJudge: boolean;
   /** UI hint — peers can render a "reconnecting" pill. */
   connected: boolean;
+  /** Joined mid-game: holds cards but sits out until the next round. */
+  waiting: boolean;
   /** Timestamp the player last echoed activity. Used for AFK kicks. */
   lastSeen: number;
 }
@@ -58,8 +60,15 @@ export interface SanitizedPlayer {
   isHost: boolean;
   isJudge: boolean;
   connected: boolean;
+  waiting: boolean;
   /** Count only — never the actual hand. */
   handSize: number;
+  /** Has a submission this round. Who wrote which card stays host-side. */
+  submitted: boolean;
+  /** Has cast a vote this round (everybody mode). Not which submission. */
+  voted: boolean;
+  /** Has sent their prompts in the authoring phase. */
+  authored: boolean;
 }
 
 /**
@@ -251,46 +260,86 @@ export type CountryOptions = {
 /* Network — passthrough protocol                                      */
 /* ------------------------------------------------------------------ */
 
+export type GameAction =
+  /** Peer: submit cards for the current round. */
+  | { t: "action/submit"; cards: WhiteCard[] }
+  /** Peer: submit authored black prompts during the authoring phase. */
+  | { t: "action/author-black"; prompts: string[] }
+  /** Judge: pick a submission (rotate mode). */
+  | { t: "action/pick"; submissionId: SubmissionId }
+  /** Player: cast a vote for a submission (everybody mode). */
+  | { t: "action/vote"; submissionId: SubmissionId }
+  /** Peer: claim back the cards it still holds after a reconnect/promotion. */
+  | { t: "action/reclaim-hand"; cardIds: CardId[] }
+  | { t: "host/decline" };
+
+export interface RosterEntry {
+  playerId: PlayerId;
+  name: string;
+  connected: boolean;
+}
+
+export type Roster = RosterEntry[];
+
 export type ClientToServer =
   /** Create a room. The creator becomes host. */
   | { t: "room/create"; name: string; settings: GameSettings }
   /** Join an existing room. */
   | { t: "room/join"; roomId: RoomId; name: string }
+  /** Reattach to a seat after a connection drop or page reload. */
+  | { t: "room/rejoin"; roomId: RoomId; playerId: PlayerId; token: string }
+  /** Voluntary leave: the seat is removed immediately. */
+  | { t: "room/leave" }
   /** Host: broadcast new sanitized state to peers. */
   | { t: "state/broadcast"; state: SanitizedGameState }
   /** Host: send a private hand packet to a specific peer. */
   | { t: "state/private"; target: PlayerId; payload: PrivateHandPayload }
-  /** Peer: submit cards for the current round. */
-  | { t: "action/submit"; submission: Omit<Submission, "id"> }
-  /** Peer: submit authored black prompts during the authoring phase. */
-  | { t: "action/author-black"; playerId: PlayerId; prompts: string[] }
-  /** Judge: pick a submission (rotate mode). */
-  | { t: "action/pick"; submissionId: SubmissionId }
-  /** Player: cast a vote for a submission (everybody mode). */
-  | { t: "action/vote"; voterId: PlayerId; submissionId: SubmissionId }
   /** Host: forcibly remove a peer. */
   | { t: "host/kick"; playerId: PlayerId }
-  /** Heartbeat from any peer so AFK timers can advance. */
-  | { t: "ping"; playerId: PlayerId };
+  | GameAction;
 
 export type ServerToClient =
   /** Issued to the requester after `room/create`. */
-  | { t: "room/created"; roomId: RoomId; selfId: PlayerId }
+  | { t: "room/created"; roomId: RoomId; selfId: PlayerId; token: string }
   /** Issued to the requester after `room/join`. */
-  | { t: "room/joined"; roomId: RoomId; selfId: PlayerId; host: PlayerId }
-  /** A new peer arrived. Host should reply with a state/broadcast. */
+  | {
+      t: "room/joined";
+      roomId: RoomId;
+      selfId: PlayerId;
+      host: PlayerId;
+      token: string;
+    }
+  /** Issued to the requester after a successful `room/rejoin`. */
+  | {
+      t: "room/rejoined";
+      roomId: RoomId;
+      selfId: PlayerId;
+      host: PlayerId;
+      roster: Roster;
+    }
+  /** A new peer arrived (host only). */
   | { t: "peer/joined"; playerId: PlayerId; name: string; socketId: string }
-  /** A peer disconnected. Host should mark them offline. */
+  /** A peer's socket dropped (host only). Host should mark them offline. */
   | { t: "peer/left"; playerId: PlayerId }
-  /** Host went down. This peer is now host. Mount IndexedDB → rebroadcast. */
-  | { t: "host/promote"; roomId: RoomId }
+  /** A peer's seat was removed (host only). */
+  | { t: "peer/gone"; playerId: PlayerId }
+  /** A peer reattached to its seat (host only). */
+  | { t: "peer/rejoined"; playerId: PlayerId }
+  /** The previous host is gone. This peer is now host. */
+  | { t: "host/promote"; roomId: RoomId; roster: Roster; force?: true }
+  /** Another seat was promoted to host. */
+  | { t: "host/changed"; hostId: PlayerId }
+  /** The host's socket dropped; it is still inside its grace window. */
+  | { t: "host/away" }
   /** Pure passthrough of the latest sanitized state. */
   | { t: "state/broadcast"; state: SanitizedGameState }
   /** Private packet routed to only this peer. */
   | { t: "state/private"; payload: PrivateHandPayload }
-  /** Server-side termination — fewer than 3 players remain — or a kick, sent only to the kicked socket. */
-  | { t: "room/terminated"; reason: "below-quorum" | "host-gone" | "kicked" }
+  /** Server-side termination — only used when this seat was kicked. */
+  | { t: "room/terminated"; reason: "kicked" }
   /** Wire-level error. */
-  | { t: "error"; code: string; message: string };
+  | { t: "error"; code: string; message?: string }
+  /** A game action forwarded to the host, stamped with the sender's id. */
+  | (GameAction & { from: PlayerId });
 
 export type NetworkPayload = ClientToServer | ServerToClient;

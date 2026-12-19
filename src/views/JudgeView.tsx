@@ -4,7 +4,7 @@ import { GameCard, PromptText } from "@/components/ui/GameCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { TimerBar } from "@/components/ui/TimerBar";
 import { useT } from "@/i18n";
-import { useGameStore, useSelfPlayer } from "@/store/useGameStore";
+import { useGameStore, useLinkDown, useSelfPlayer } from "@/store/useGameStore";
 import { useUIStore } from "@/store/useUIStore";
 
 /**
@@ -31,7 +31,8 @@ export function JudgeView() {
   const flipped = useUIStore((s) => s.flippedSubmissionId);
   const flip = useUIStore((s) => s.flip);
   const submittedCardIds = useUIStore((s) => s.submittedCardIds);
-  const [votedRound, setVotedRound] = useState(-1);
+  const linkDown = useLinkDown();
+  const [pendingVoteVersion, setPendingVoteVersion] = useState(-1);
 
   // Host-only — auto-resolve when the judging clock runs out (if one is set).
   useEffect(() => {
@@ -53,16 +54,30 @@ export function JudgeView() {
 
   // Locally match the player's own submission so they can't vote for it.
   const ownId =
-    everybody && submittedCardIds.length > 0
+    everybody && self.submitted && submittedCardIds.length > 0
       ? (round.anonymous.find(
           (s) =>
             s.cards.length === submittedCardIds.length &&
             s.cards.every((c) => submittedCardIds.includes(c.id)),
         )?.id ?? null)
       : null;
-  const playedThisRound = submittedCardIds.length > 0;
+  const playedThisRound = self.submitted;
+  const hasVoted = self.voted || pendingVoteVersion === view.version;
 
   /* -------------------- Waiting / spectator screens -------------------- */
+
+  if (self.waiting) {
+    return (
+      <WaitScreen
+        title={t.player.waitingNextTitle}
+        subtitle={t.player.waitingNext}
+        dimmed
+        deadline={round.deadline}
+        totalMs={view.settings.judgeTimeLimitSec * 1000}
+        timerOn={view.settings.judgeTimeLimitSec > 0}
+      />
+    );
+  }
 
   // Rotate mode: non-judges wait for the judge to pick.
   if (!everybody && !isJudge) {
@@ -78,7 +93,7 @@ export function JudgeView() {
   }
 
   // Everybody mode: forfeiters spectate; voters wait once they've voted.
-  if (everybody && (!playedThisRound || votedRound === round.index)) {
+  if (everybody && (!playedThisRound || hasVoted)) {
     return (
       <WaitScreen
         title={t.judge.judgingHeader}
@@ -104,7 +119,7 @@ export function JudgeView() {
   const confirm = (id: string) => {
     if (everybody) {
       vote(id);
-      setVotedRound(round.index);
+      setPendingVoteVersion(view.version);
     } else {
       pick(id);
     }
@@ -147,7 +162,7 @@ export function JudgeView() {
               type="button"
               aria-label={label}
               aria-pressed={isFlipped}
-              disabled={isOwn}
+              disabled={isOwn || linkDown}
               onClick={() => (isFlipped ? confirm(sub.id) : flip(sub.id))}
               className="relative aspect-3/4 perspective-[1000px] rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -190,6 +205,7 @@ function WaitScreen({
   title,
   subtitle,
   progress,
+  dimmed = false,
   deadline,
   totalMs,
   timerOn,
@@ -197,13 +213,19 @@ function WaitScreen({
   title: string;
   subtitle: string;
   progress?: string;
+  dimmed?: boolean;
   deadline: number | null;
   totalMs: number;
   timerOn: boolean;
 }) {
   return (
     <AppFrame>
-      <div className="flex-1 flex flex-col justify-center items-center text-center gap-4 px-rail">
+      <div
+        className={[
+          "flex-1 flex flex-col justify-center items-center text-center gap-4 px-rail",
+          dimmed ? "text-ink-mute" : "",
+        ].join(" ")}
+      >
         <span className="text-label uppercase text-ink-mute">{title}</span>
         <p className="display text-display-md max-w-xs">{subtitle}</p>
         {progress && (

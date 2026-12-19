@@ -2,7 +2,8 @@ import { useState } from "react";
 import { AppFrame } from "@/components/ui/AppFrame";
 import { PillButton } from "@/components/ui/PillButton";
 import { useT } from "@/i18n";
-import { useGameStore } from "@/store/useGameStore";
+import { MAX_CARD_TEXT_LENGTH } from "@/lib/limits";
+import { useGameStore, useSelfPlayer } from "@/store/useGameStore";
 
 /**
  * Authoring phase — custom/mix black source with "players" authoring. Every
@@ -16,17 +17,18 @@ export function AuthoringView() {
   const t = useT();
   const view = useGameStore((s) => s.view);
   const authorBlack = useGameStore((s) => s.authorBlack);
+  const self = useSelfPlayer();
 
   const quota = Math.max(1, view?.authoringQuota ?? 1);
   const [drafts, setDrafts] = useState<string[]>(() => Array(quota).fill(""));
-  const [sent, setSent] = useState(false);
+  const sent = useGameStore((s) => s.sentPrompts !== null);
 
   if (!view) return null;
 
-  const expected = view.players.filter((p) => p.connected).length;
+  const expected = view.players.filter((p) => p.connected && !p.waiting).length;
   const done = view.authoredCount;
 
-  if (sent) {
+  if (sent || self?.waiting) {
     return (
       <AppFrame>
         <div className="flex-1 flex flex-col justify-center items-center text-center gap-4 px-rail">
@@ -47,10 +49,7 @@ export function AuthoringView() {
   const filled = drafts.filter((d) => d.trim().length > 0).length;
   const ready = filled >= 1;
 
-  const send = () => {
-    authorBlack(drafts);
-    setSent(true);
-  };
+  const send = () => authorBlack(drafts);
 
   const setAt = (i: number, val: string) =>
     setDrafts((d) => d.map((x, idx) => (idx === i ? val : x)));
@@ -78,7 +77,7 @@ export function AuthoringView() {
             placeholder={t.authoring.placeholder(i + 1)}
             aria-label={t.authoring.placeholder(i + 1)}
             rows={2}
-            maxLength={160}
+            maxLength={MAX_CARD_TEXT_LENGTH}
             className="w-full bg-surface-card hairline rounded-card px-4 py-3 text-body placeholder:text-ink-faint resize-none focus:outline-none focus-visible:border-ink"
           />
         ))}

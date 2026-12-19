@@ -6,6 +6,7 @@ import countries from "@/data/countries.json";
 import { useT } from "@/i18n";
 import type { Locale } from "@/i18n/locale";
 import { AVAILABLE_LOCALES } from "@/i18n/locale";
+import { MAX_CARD_TEXT_LENGTH } from "@/lib/limits";
 import { inviteUrl, renderInviteQR } from "@/lib/qr";
 import { useExitList } from "@/lib/useExitList";
 import { useGameStore } from "@/store/useGameStore";
@@ -275,7 +276,7 @@ export function LobbyView() {
                 placeholder={t.lobby.promptPlaceholder(i + 1)}
                 aria-label={t.lobby.promptPlaceholder(i + 1)}
                 rows={2}
-                maxLength={160}
+                maxLength={MAX_CARD_TEXT_LENGTH}
                 className="w-full bg-canvas hairline rounded-card px-4 py-3 text-body placeholder:text-ink-faint resize-none focus:outline-none focus-visible:border-ink"
               />
             ))}
@@ -323,7 +324,12 @@ export function LobbyView() {
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-body font-semibold truncate">
+                    <span
+                      className={[
+                        "text-body font-semibold truncate",
+                        p.waiting ? "text-ink-mute" : "",
+                      ].join(" ")}
+                    >
                       {p.name}
                     </span>
                     {p.isHost && (
@@ -340,6 +346,11 @@ export function LobbyView() {
                   {!p.connected && (
                     <span className="text-label text-ink-mute">
                       {t.lobby.reconnecting}
+                    </span>
+                  )}
+                  {p.connected && p.waiting && (
+                    <span className="text-label text-ink-mute">
+                      {t.lobby.waitingBadge}
                     </span>
                   )}
                 </div>

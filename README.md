@@ -14,17 +14,17 @@ The name comes from the Argentine expression *"te fuiste al pasto"* (you went wa
 ## ⚡ Key Characteristics & Architecture
 
 ### 1. Zero-Database Infrastructure
-Al pasto does not use any centralized database (No PostgreSQL, No Redis, No MongoDB). A lightweight Node.js signaling server handles initial peer-shaking and acts as a stateless "passthrough" router for WebSockets (`socket.io`).
+Al pasto does not use any centralized database (No PostgreSQL, No Redis, No MongoDB). A lightweight Node.js signaling server (`socket.io`) keeps no game state: it only tracks which seats are in a room, routes player actions to the host, and promotes a new host when needed.
 * **The Host is the Server:** The player who spins up a room acts as the authoritative source of truth. The game loop, active decks, scores, and turn matrices reside entirely in the Host's browser memory via a synchronized `Zustand` global store.
 * **State Broadcasts:** On every card submission, vote, or setting change, the Host cryptographically anonymizes the data and broadcasts a sanitized state payload to all connected peers.
 
 ### 2. Peer-to-Peer Resiliency & Host Failover
 Because the entire match state lives in a browser, typical web drops could ruin a session. Al pasto eliminates this via a custom **Host Migration Protocol**:
-1. All peers continuously echo game updates to their local browser `IndexedDB`.
-2. The stateless signaling server constantly tracks network heartbeats.
-3. If the Host drops out or refreshes, the signaling server immediately promotes the next active peer in the connection array to Host.
-4. The newly promoted Host reads the latest synchronized game snapshot from its local `IndexedDB`, hydrates its local `Zustand` engine, flips its flag to `isHost: true`, and broadcasts a recovery packet. Gameplay resumes seamlessly without losing score or turn history.
-5. If the total player count falls below 3, the session self-terminates to protect integrity.
+1. Every player gets a seat on the signaling server (a `playerId` and a token, saved in `localStorage`). If a connection drops, the server holds the seat for 45 seconds and the player rejoins with the same hand and score.
+2. The Host mirrors the full game state to its own `IndexedDB` on every change. If the Host drops or refreshes, peers see a "host away" banner and the Host resumes from that mirror when it comes back within the 45 seconds.
+3. If the Host does not come back, the server promotes a random connected peer. That peer rebuilds the game from the last public state it received plus its own hand, and every other player sends back the ids of the cards they hold.
+4. A round in progress restarts with the same black card and the judge rotates. Scores are kept.
+5. Players who join mid-game wait for the next round. If fewer than 3 active players remain, the game ends and shows the results. The server never closes a room on its own.
 
 ### 3. Design System: "High-Contrast / Sin Filtro"
 Blending the rigid technical voice of ClickHouse with the clean editorial aesthetics of Revolut, Al pasto uses an ultra-clean, strict dark atmosphere.

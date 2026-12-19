@@ -13,6 +13,7 @@ import {
   writeStoredCountry,
 } from "@/lib/country";
 import { defaultSettings, playableCountries } from "@/lib/host";
+import { MAX_NAME_LENGTH } from "@/lib/limits";
 import { useGameStore } from "@/store/useGameStore";
 import { useUIStore } from "@/store/useUIStore";
 import type {
@@ -191,7 +192,7 @@ export function HomeView({ joinHint }: { joinHint?: string }) {
                 placeholder={namePlaceholder}
                 aria-label={t.home.name}
                 autoComplete="nickname"
-                maxLength={24}
+                maxLength={MAX_NAME_LENGTH}
                 className="mt-2 w-full h-12 bg-surface-card hairline rounded-card px-4 text-body placeholder:text-ink-faint focus:outline-none focus-visible:border-ink"
               />
             </label>

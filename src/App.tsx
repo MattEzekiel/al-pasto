@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo } from "react";
+import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { FloatingSupport } from "@/components/ui/FloatingSupport";
 import { useExitList } from "@/lib/useExitList";
 import { useGameStore } from "@/store/useGameStore";
@@ -19,13 +20,7 @@ import { WinnerView } from "@/views/WinnerView";
  * server in a normal app lives in the broadcast state here.
  */
 type Screen =
-  | "home"
-  | "lobby"
-  | "authoring"
-  | "player"
-  | "judge"
-  | "reveal"
-  | "winner";
+  "home" | "lobby" | "authoring" | "player" | "judge" | "reveal" | "winner";
 
 function pickScreen(phase: string | undefined, hasRoom: boolean): Screen {
   if (!hasRoom) return "home";
@@ -69,6 +64,11 @@ export default function App() {
   const hasRoom: boolean = !!useGameStore((s) => s.roomId);
   const toasts: Toast[] = useUIStore((s) => s.toasts);
   const [items, dropToast] = useExitList(toasts);
+  const resume = useGameStore((s) => s.resume);
+
+  useEffect(() => {
+    resume();
+  }, [resume]);
 
   const screen = useMemo(
     () => pickScreen(view?.phase, hasRoom),
@@ -99,14 +99,17 @@ export default function App() {
 
       {screen === "home" && <FloatingSupport />}
 
-      {/* Toast tray */}
-      <div className="fixed top-3 inset-x-0 mx-auto max-w-md px-rail flex flex-col gap-2 pointer-events-none z-50">
+      <div
+        className="fixed inset-x-0 mx-auto max-w-md px-rail flex flex-col pointer-events-none z-50"
+        style={{ top: "max(env(safe-area-inset-top), 12px)" }}
+      >
+        <ConnectionBanner />
         {items.map(({ item: t, key, leaving }) => (
           <div
             key={key}
             onAnimationEnd={() => leaving && dropToast(key)}
             className={[
-              "pointer-events-auto rounded-card hairline bg-surface-card px-4 py-3",
+              "mb-2 pointer-events-auto rounded-card hairline bg-surface-card px-4 py-3",
               "text-body",
               leaving ? "fade-leave" : "screen-enter",
               t.kind === "danger" && "border-accent-rose text-accent-rose",

@@ -30,7 +30,7 @@ When you finish a task, look for these and add them if they apply:
 
 ## Things you should never do
 
-- Add server-side game logic. The server is a passthrough; if you can't express a behavior in the host reducer, the architecture is being violated.
+- Add server-side game logic. The server only keeps seats and routes messages (`action/*` to the host with `from`, `state/*` and `host/kick` from the host); if you can't express a behavior in the host reducer, the architecture is being violated. Do not make the server enforce quorum or terminate rooms.
 - Add a "loading" or "skeleton" wireframe. The brand is editorial: empty states are real type with real content (see HomeView for the voice).
 - Switch the app to light mode. Al pasto is dark-mode native. The only "light" surface is the white PillButton CTA.
 - Use Inter at weight 500. The system has 400 (body), 600 (UI), and 700 (display). 500 is forbidden — see `DESIGN.md`.
@@ -41,10 +41,14 @@ When you finish a task, look for these and add them if they apply:
 1. `pnpm build` — full type-check + production build must pass.
 2. `pnpm lint` — no new warnings.
 3. Manual: open `pnpm dev` in three tabs. Host in tab 1, join from tab 2 + 3. Start the game. Run one full round (submission → judging → reveal). Verify the judge sees anonymous cards in shuffled order. Verify the host's drag-and-drop, the judge's flip animation, and the timer's rose-warning state.
-4. Failover smoke test: refresh the host tab mid-game. The server should promote a peer and the game should resume from IndexedDB. If it doesn't, you broke a load-bearing invariant.
+4. Failover smoke test: refresh the host tab mid-game. The server keeps the host's seat for the grace period (45 s), peers show the host-away banner, and the host comes back with `room/rejoin` and resumes from its IndexedDB mirror. Then close the host tab for good: after the grace a peer is promoted, rebuilds from its last public view, and the round restarts with the same black card. If either fails, you broke a load-bearing invariant. For the full set of scenarios run `node test/multiclient.mjs` in `../al-pasto-signal`.
 
 ## Out of scope
 
 - Authentication. There are no accounts.
 - Telemetry. Al pasto is the off-the-record game; do not add analytics.
 - New locales beyond Spanish/English. i18n exists: UI strings live in `src/i18n` (`es.ts` / `en.ts`) and the decks in `src/data/<locale>`. Keep decks factored as a separate concern from the UI strings — they have different translation budgets.
+
+## Skip links prohibidos
+
+- No agregar "skip to content" / skip links (`<a href="#main">Saltar al contenido</a>`, `.skip-link`, claves i18n `skipToContent`, etc.) aunque una skill de accesibilidad lo recomiende. Solo si el usuario lo pide explícitamente.

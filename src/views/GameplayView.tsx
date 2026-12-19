@@ -5,7 +5,13 @@ import { PillButton } from "@/components/ui/PillButton";
 import { ScoreChip } from "@/components/ui/ScoreChip";
 import { TimerBar } from "@/components/ui/TimerBar";
 import { useT } from "@/i18n";
-import { useGameStore, useSelfHand, useSelfPlayer } from "@/store/useGameStore";
+import { MAX_CARD_TEXT_LENGTH } from "@/lib/limits";
+import {
+  useGameStore,
+  useLinkDown,
+  useSelfHand,
+  useSelfPlayer,
+} from "@/store/useGameStore";
 import { useUIStore } from "@/store/useUIStore";
 import type { WhiteCard } from "@/types/game";
 
@@ -41,8 +47,8 @@ export function GameplayView() {
   const setAnswers = useUIStore((s) => s.setBlankAnswers);
   const railRef = useRef<HTMLDivElement>(null);
 
-  // Track the round we've submitted for, so we can flip to the wait screen.
-  const [submittedRound, setSubmittedRound] = useState(-1);
+  const linkDown = useLinkDown();
+  const [pendingVersion, setPendingVersion] = useState(-1);
 
   const round = view?.round;
   const roundIndex = round?.index ?? -1;
@@ -83,12 +89,29 @@ export function GameplayView() {
 
   if (!view || !round || !self) return null;
 
-  const hasSubmitted: boolean = submittedRound === round.index;
+  const hasSubmitted: boolean =
+    self.submitted || pendingVersion === view.version;
 
   const expectedPlayers: number = view.players.filter(
-    (p) => p.connected && p.id !== round.judgeId,
+    (p) => p.connected && !p.waiting && p.id !== round.judgeId,
   ).length;
   const submitted: number = round.submissionCount;
+
+  if (self.waiting) {
+    return (
+      <WaitScreen
+        title={t.player.waitingNextTitle}
+        subtitle={t.player.waitingNext}
+        accent={false}
+        dimmed
+        players={t.player.playersProgress(submitted, expectedPlayers)}
+        cards={null}
+        deadline={deadline}
+        totalMs={view.settings.timeLimitSec * 1000}
+        timerOn={view.settings.timeLimitSec > 0}
+      />
+    );
+  }
 
   // The judge waits, and so does anyone who has already played.
   if (isJudge || hasSubmitted) {
@@ -134,7 +157,7 @@ export function GameplayView() {
       setSubmittedCards(cards.map((c) => c.id));
       submitCards(cards);
       setAnswers([]);
-      setSubmittedRound(round.index);
+      setPendingVersion(view.version);
     };
 
     return (
@@ -185,7 +208,7 @@ export function GameplayView() {
               placeholder={t.player.answerPlaceholder(i + 1)}
               aria-label={t.player.answerPlaceholder(i + 1)}
               rows={2}
-              maxLength={160}
+              maxLength={MAX_CARD_TEXT_LENGTH}
               className="w-full bg-ink rounded-card px-4 py-3 text-body placeholder:text-canvas/40 resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
           ))}
@@ -196,7 +219,7 @@ export function GameplayView() {
             variant="primary"
             size="lg"
             full
-            disabled={!blankReady}
+            disabled={!blankReady || linkDown}
             onClick={submitBlank}
           >
             {t.player.submit}
@@ -213,7 +236,7 @@ export function GameplayView() {
     setSubmittedCards(stagedCards.map((c) => c.id));
     submitCards(stagedCards);
     clearStaged();
-    setSubmittedRound(round.index);
+    setPendingVersion(view.version);
   };
 
   const toggleStage = (c: WhiteCard) => {
@@ -330,7 +353,7 @@ export function GameplayView() {
           variant="primary"
           size="lg"
           full
-          disabled={!ready}
+          disabled={!ready || linkDown}
           onClick={submit}
         >
           {ready
@@ -361,6 +384,7 @@ function WaitScreen({
   title,
   subtitle,
   accent,
+  dimmed = false,
   players,
   cards,
   deadline,
@@ -370,6 +394,7 @@ function WaitScreen({
   title: string;
   subtitle: string;
   accent: boolean;
+  dimmed?: boolean;
   players: string;
   cards: string | null;
   deadline: number | null;
@@ -378,7 +403,12 @@ function WaitScreen({
 }) {
   return (
     <AppFrame>
-      <div className="flex-1 flex flex-col justify-center items-center text-center gap-4 px-rail">
+      <div
+        className={[
+          "flex-1 flex flex-col justify-center items-center text-center gap-4 px-rail",
+          dimmed ? "text-ink-mute" : "",
+        ].join(" ")}
+      >
         <span
           className={[
             "text-label uppercase",

@@ -28,6 +28,7 @@ export function anonymizeSubmissions(
 
 export function sanitizePlayer(
   p: GameState["players"][number],
+  state: GameState,
 ): SanitizedPlayer {
   return {
     id: p.id,
@@ -36,7 +37,11 @@ export function sanitizePlayer(
     isHost: p.isHost,
     isJudge: p.isJudge,
     connected: p.connected,
+    waiting: p.waiting,
     handSize: p.hand.length,
+    submitted: state.round.submissions.some((s) => s.playerId === p.id),
+    voted: state.round.votes.some((v) => v.voterId === p.id),
+    authored: state.authoredBy.includes(p.id),
   };
 }
 
@@ -56,7 +61,7 @@ export function sanitizeState(state: GameState): SanitizedGameState {
     version: state.version,
     phase: state.phase,
     settings: state.settings,
-    players: state.players.map(sanitizePlayer),
+    players: state.players.map((p) => sanitizePlayer(p, state)),
     round: {
       index: state.round.index,
       judgeId: state.round.judgeId,

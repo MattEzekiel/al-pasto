@@ -7,11 +7,7 @@ import { connect } from "@/lib/network";
  * subscribes to this — it doesn't own the connection.
  */
 export type WireStatus =
-  | "idle"
-  | "connecting"
-  | "open"
-  | "reconnecting"
-  | "closed";
+  "idle" | "connecting" | "open" | "reconnecting" | "closed";
 
 interface NetworkState {
   socket: CortaSocket | null;

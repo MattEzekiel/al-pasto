@@ -4,15 +4,43 @@ import esBlack from "@/data/es/black_cards.json";
 import esWhite from "@/data/es/white_cards.json";
 import type { Locale } from "@/i18n/locale";
 import { DEFAULT_LOCALE } from "@/i18n/locale";
+import {
+  asList,
+  clampText,
+  MAX_AUTHORED_PROMPTS,
+  MAX_CARD_ID_LENGTH,
+  MAX_CARD_TEXT_LENGTH,
+} from "@/lib/limits";
 import type {
   BlackCard,
   CountryCode,
+  GamePhase,
   GameSettings,
   GameState,
   Player,
+  Roster,
+  SanitizedGameState,
   Submission,
   WhiteCard,
 } from "@/types/game";
+
+export const MIN_PLAYERS = 3;
+
+const isActive = (p: Player): boolean => p.connected && !p.waiting;
+
+const isSeated = (p: Player): boolean => !p.waiting;
+
+const hasQuorum = (state: GameState): boolean =>
+  state.players.filter(isSeated).length >= MIN_PLAYERS;
+
+const isInGame = (phase: GamePhase): boolean =>
+  phase !== "lobby" && phase !== "game-over";
+
+function draw(deck: WhiteCard[], need: number) {
+  if (need <= 0) return { drawn: [] as WhiteCard[], rest: deck };
+  const cut = Math.max(0, deck.length - need);
+  return { drawn: deck.slice(cut), rest: deck.slice(0, cut) };
+}
 
 /** Build the judge's anonymous (shuffled, author-stripped) view of a set. */
 function anonymize(submissions: Submission[]) {
@@ -81,7 +109,7 @@ export function playableCountries(
 }
 
 const newId = (prefix: string) =>
-  `${prefix}-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
+  `${prefix}-${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
 
 export function shuffle<T>(input: readonly T[]): T[] {
   const arr: T[] = [...input];
@@ -139,6 +167,7 @@ export function createInitialState(args: {
         isHost: true,
         isJudge: false,
         connected: true,
+        waiting: false,
         lastSeen: Date.now(),
       },
     ],
@@ -199,18 +228,25 @@ export function addPlayer(
   player: Pick<Player, "id" | "name" | "socketId">,
 ): GameState {
   if (state.players.some((p) => p.id === player.id)) return state;
+  const waiting = state.phase !== "lobby";
+  const { drawn, rest } =
+    waiting && state.settings.whiteCards !== "blank"
+      ? draw(state.whiteDeck, state.settings.handSize)
+      : { drawn: [] as WhiteCard[], rest: state.whiteDeck };
   return {
     ...state,
     version: state.version + 1,
+    whiteDeck: rest,
     players: [
       ...state.players,
       {
         ...player,
-        hand: [],
+        hand: drawn,
         score: 0,
         isHost: false,
         isJudge: false,
         connected: true,
+        waiting,
         lastSeen: Date.now(),
       },
     ],
@@ -218,6 +254,11 @@ export function addPlayer(
 }
 
 export function removePlayer(state: GameState, playerId: string): GameState {
+  const goneSubmissionIds = new Set(
+    state.round.submissions
+      .filter((s) => s.playerId === playerId)
+      .map((s) => s.id),
+  );
   return {
     ...state,
     version: state.version + 1,
@@ -228,10 +269,10 @@ export function removePlayer(state: GameState, playerId: string): GameState {
         (s) => s.playerId !== playerId,
       ),
       anonymous: state.round.anonymous.filter(
-        (s) =>
-          !state.round.submissions.find(
-            (raw) => raw.id === s.id && raw.playerId === playerId,
-          ),
+        (s) => !goneSubmissionIds.has(s.id),
+      ),
+      votes: state.round.votes.filter(
+        (v) => v.voterId !== playerId && !goneSubmissionIds.has(v.submissionId),
       ),
     },
   };
@@ -294,14 +335,14 @@ function beginPlay(state: GameState): GameState {
 }
 
 export function startGame(state: GameState): GameState {
-  if (state.players.length < 3) return state;
+  if (state.players.length < MIN_PLAYERS) return state;
 
   // Custom/mix prompts written by all players: collect them first.
   if (needsAuthoringPhase(state)) {
-    const connected = state.players.filter((p) => p.connected).length;
+    const active = state.players.filter(isActive).length;
     const quota = Math.max(
       1,
-      Math.floor(state.settings.blackTotal / Math.max(1, connected)),
+      Math.floor(state.settings.blackTotal / Math.max(1, active)),
     );
     return {
       ...state,
@@ -348,7 +389,10 @@ export function submitAuthoredBlack(
   if (state.phase !== "authoring") return state;
   if (state.authoredBy.includes(args.playerId)) return state;
 
-  const cleaned = args.prompts.map((t) => t.trim()).filter(Boolean);
+  const cleaned = asList(args.prompts)
+    .slice(0, MAX_AUTHORED_PROMPTS)
+    .map((t) => clampText(String(t).trim(), MAX_CARD_TEXT_LENGTH))
+    .filter(Boolean);
   const next: GameState = {
     ...state,
     version: state.version + 1,
@@ -359,13 +403,13 @@ export function submitAuthoredBlack(
     authoredBy: [...state.authoredBy, args.playerId],
   };
 
-  const submitted = new Set(next.authoredBy);
-  const allIn = next.players
-    .filter((p) => p.connected)
-    .every((p) => submitted.has(p.id));
-  if (!allIn) return next;
+  return allAuthored(next) ? beginPlay(next) : next;
+}
 
-  return beginPlay(next);
+function allAuthored(state: GameState): boolean {
+  const active = state.players.filter(isActive);
+  const submitted = new Set(state.authoredBy);
+  return active.length > 0 && active.every((p) => submitted.has(p.id));
 }
 
 function dealEveryone(state: GameState, target: number): GameState {
@@ -375,20 +419,24 @@ function dealEveryone(state: GameState, target: number): GameState {
   const players = state.players.map((p) => {
     if (!p.connected) return p;
     const need = Math.max(0, target - p.hand.length);
-    // NB: `slice(-0)` is `slice(0)` — the WHOLE array. Guard need === 0 or a
-    // player who needs nothing (e.g. the judge) would be dealt the entire deck.
-    if (need === 0) return p;
-    const drawn = deck.slice(deck.length - need);
-    deck = deck.slice(0, deck.length - need);
+    // NB: `slice(-0)` is `slice(0)` — the WHOLE array. `draw` guards need <= 0
+    // or a player who needs nothing (e.g. the judge) would be dealt the deck.
+    const { drawn, rest } = draw(deck, need);
+    deck = rest;
     return { ...p, hand: [...p.hand, ...drawn] };
   });
   return { ...state, version: state.version + 1, players, whiteDeck: deck };
 }
 
 export function startNextRound(
-  state: GameState,
+  current: GameState,
   opts: { firstRound?: boolean } = {},
 ): GameState {
+  const state: GameState = {
+    ...current,
+    players: current.players.map((p) => ({ ...p, waiting: false })),
+  };
+
   // Deck depletion is a global win condition. With blank (typed) white
   // answers there is no white deck to deplete — only the black deck ends it.
   const whiteDepleted =
@@ -397,10 +445,12 @@ export function startNextRound(
     return endGameByHighScore(state);
   }
 
-  const eligible = state.players.filter((p) => p.connected);
-  if (eligible.length < 3) {
-    return { ...state, phase: "game-over", version: state.version + 1 };
+  if (!hasQuorum(state)) {
+    return endGameByHighScore(state);
   }
+
+  const online = state.players.filter((p) => p.connected);
+  const eligible = online.length > 0 ? online : state.players;
 
   const everybodyJudges = state.settings.judgeMode === "everybody";
 
@@ -445,11 +495,45 @@ export function startNextRound(
   };
 }
 
-/** Players expected to submit this round (everyone connected but the judge). */
-function expectedSubmitters(state: GameState): number {
-  return state.players.filter(
-    (p) => p.connected && p.id !== state.round.judgeId,
-  ).length;
+function allSubmitted(state: GameState): boolean {
+  const submitted = new Set(state.round.submissions.map((s) => s.playerId));
+  return (
+    submitted.size > 0 &&
+    state.players
+      .filter((p) => isActive(p) && p.id !== state.round.judgeId)
+      .every((p) => submitted.has(p.id))
+  );
+}
+
+function allVoted(state: GameState): boolean {
+  const voted = new Set(state.round.votes.map((v) => v.voterId));
+  return state.round.submissions.every(
+    (s) =>
+      !state.players.find((p) => p.id === s.playerId)?.connected ||
+      voted.has(s.playerId),
+  );
+}
+
+/** Close the submission phase: shuffle, switch to the judging clock. */
+function toJudging(state: GameState): GameState {
+  const next: GameState = {
+    ...state,
+    version: state.version + 1,
+    phase: "judging",
+    round: {
+      ...state.round,
+      anonymous: anonymize(state.round.submissions),
+      deadline: judgingDeadline(state),
+    },
+  };
+  // Everybody-votes with a single submission can't be voted on — award it.
+  if (
+    next.settings.judgeMode === "everybody" &&
+    next.round.submissions.length <= 1
+  ) {
+    return resolveVotes(next);
+  }
+  return next;
 }
 
 /** Wall-clock deadline for the judging phase, or null when no time limit. */
@@ -471,53 +555,52 @@ export function submit(
 ): GameState {
   if (state.phase !== "submission") return state;
   if (args.playerId === state.round.judgeId) return state;
+  const author = state.players.find((p) => p.id === args.playerId);
+  if (!author || author.waiting) return state;
   if (state.round.submissions.some((s) => s.playerId === args.playerId))
     return state;
+
+  const spaces = state.round.blackCard?.spaces ?? 1;
+  const requested = asList(args.cards).slice(0, spaces);
+  let cards: WhiteCard[];
+  if (state.settings.whiteCards === "blank") {
+    cards = requested.map((c) => ({
+      id: clampText(c?.id, MAX_CARD_ID_LENGTH),
+      text: clampText(c?.text, MAX_CARD_TEXT_LENGTH),
+    }));
+  } else {
+    const held = requested
+      .map((c) => author.hand.find((h) => h.id === c?.id))
+      .filter((c): c is WhiteCard => c !== undefined);
+    cards = [...new Map(held.map((c) => [c.id, c])).values()];
+    if (cards.length < spaces) return state;
+  }
 
   const sub: Submission = {
     id: newId("sub"),
     playerId: args.playerId,
-    cards: args.cards,
+    cards,
   };
 
-  const burnedIds = new Set(args.cards.map((c) => c.id));
+  const burnedIds = new Set(cards.map((c) => c.id));
   const players = state.players.map((p) =>
     p.id === args.playerId
       ? { ...p, hand: p.hand.filter((c) => !burnedIds.has(c.id)) }
       : p,
   );
 
-  const submissions = [...state.round.submissions, sub];
-
-  // Auto-advance to judging when everyone expected has submitted.
-  const phase: GameState["phase"] =
-    submissions.length >= expectedSubmitters(state) ? "judging" : "submission";
-
   const next: GameState = {
     ...state,
     version: state.version + 1,
-    phase,
     players,
     round: {
       ...state.round,
-      submissions,
-      anonymous:
-        phase === "judging" ? anonymize(submissions) : state.round.anonymous,
-      // Switch to the judging clock the moment judging begins.
-      deadline:
-        phase === "judging" ? judgingDeadline(state) : state.round.deadline,
+      submissions: [...state.round.submissions, sub],
     },
   };
 
-  // Everybody-votes with a single submission can't be voted on — award it.
-  if (
-    phase === "judging" &&
-    next.settings.judgeMode === "everybody" &&
-    submissions.length <= 1
-  ) {
-    return resolveVotes(next);
-  }
-  return next;
+  // Auto-advance to judging when everyone expected has submitted.
+  return allSubmitted(next) ? toJudging(next) : next;
 }
 
 /**
@@ -527,25 +610,8 @@ export function submit(
  */
 export function expireSubmissions(state: GameState): GameState {
   if (state.phase !== "submission") return state;
-  const submissions = state.round.submissions;
-  if (submissions.length === 0) return startNextRound(state);
-
-  const next: GameState = {
-    ...state,
-    version: state.version + 1,
-    phase: "judging",
-    round: {
-      ...state.round,
-      anonymous: anonymize(submissions),
-      deadline: judgingDeadline(state),
-    },
-  };
-
-  // Everybody-votes with a single submission can't be voted on — award it.
-  if (next.settings.judgeMode === "everybody" && submissions.length <= 1) {
-    return resolveVotes(next);
-  }
-  return next;
+  if (state.round.submissions.length === 0) return startNextRound(state);
+  return toJudging(state);
 }
 
 /**
@@ -604,9 +670,7 @@ export function castVote(
   };
 
   // Everyone who played gets a vote. Resolve once they're all in.
-  if (votes.length >= state.round.submissions.length)
-    return resolveVotes(withVote);
-  return withVote;
+  return allVoted(withVote) ? resolveVotes(withVote) : withVote;
 }
 
 /**
@@ -659,27 +723,26 @@ export function resolveTieBreaker(state: GameState): GameState {
 export function endRound(state: GameState): GameState {
   if (state.phase !== "reveal") return state;
 
-  // Replenish hands back up to settings.handSize.
-  const refilled = dealEveryone(state, state.settings.handSize);
+  return finishRound(dealEveryone(state, state.settings.handSize));
+}
 
-  // Win-by-score?
-  const win = refilled.settings.win;
+function finishRound(state: GameState): GameState {
+  const win = state.settings.win;
   if (win.kind === "score") {
-    const winner = refilled.players.find((p) => p.score >= win.target);
+    const winner = state.players.find((p) => p.score >= win.target);
     if (winner) {
       return {
-        ...refilled,
-        version: refilled.version + 1,
+        ...state,
+        version: state.version + 1,
         phase: "game-over",
         winnerId: winner.id,
       };
     }
   }
-
-  return startNextRound(refilled);
+  return startNextRound(state);
 }
 
-function endGameByHighScore(state: GameState): GameState {
+export function endGameByHighScore(state: GameState): GameState {
   const sorted = [...state.players].sort((a, b) => b.score - a.score);
   return {
     ...state,
@@ -690,19 +753,228 @@ function endGameByHighScore(state: GameState): GameState {
 }
 
 /* ------------------------------------------------------------------ */
+/* Resilience: late joiners, dropped players, host recovery            */
+/* ------------------------------------------------------------------ */
+
+/** Re-evaluate round progress after someone went offline or left. */
+export function settleRound(state: GameState): GameState {
+  const { phase, round, settings } = state;
+  const judgeGone =
+    settings.judgeMode === "rotate" &&
+    !state.players.some((p) => p.id === round.judgeId && p.connected);
+
+  if (phase === "authoring") {
+    return allAuthored(state) ? beginPlay(state) : state;
+  }
+
+  if (phase === "submission") {
+    if (judgeGone) {
+      const refunded: GameState =
+        settings.whiteCards === "blank"
+          ? state
+          : {
+              ...state,
+              players: state.players.map((p) => {
+                const back = round.submissions.find((s) => s.playerId === p.id);
+                return back ? { ...p, hand: [...p.hand, ...back.cards] } : p;
+              }),
+            };
+      return startNextRound(refunded);
+    }
+    return allSubmitted(state) ? toJudging(state) : state;
+  }
+
+  if (phase === "judging") {
+    if (settings.judgeMode === "rotate") {
+      return judgeGone ? resolveTieBreaker(state) : state;
+    }
+    return allVoted(state) ? resolveVotes(state) : state;
+  }
+
+  return state;
+}
+
+/** Remove a seat for good; end the game if too few players are left. */
+export function dropPlayer(state: GameState, playerId: string): GameState {
+  const next = removePlayer(state, playerId);
+  if (isInGame(next.phase) && !hasQuorum(next)) return endGameByHighScore(next);
+  return settleRound(next);
+}
+
+/** Align the player list and presence flags with the server's roster. */
+export function reconcileRoster(state: GameState, roster: Roster): GameState {
+  const rosterIds = new Set(roster.map((r) => r.playerId));
+  let next = state;
+  for (const seat of roster) {
+    if (!next.players.some((p) => p.id === seat.playerId)) {
+      next = addPlayer(next, {
+        id: seat.playerId,
+        name: seat.name,
+        socketId: "",
+      });
+    }
+  }
+  for (const p of state.players) {
+    if (!rosterIds.has(p.id)) next = dropPlayer(next, p.id);
+  }
+  const online = new Map(roster.map((r) => [r.playerId, r.connected]));
+  return settleRound({
+    ...next,
+    version: next.version + 1,
+    players: next.players.map((p) => ({
+      ...p,
+      connected: online.get(p.id) ?? p.connected,
+    })),
+  });
+}
+
+/**
+ * A player reports the cards it still holds (after a reconnect or a host
+ * change). Only cards that exist in the room's deck and are not held by anyone
+ * else or already played this round are accepted.
+ */
+export function reclaimHand(
+  state: GameState,
+  playerId: string,
+  cardIds: string[],
+): GameState {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || player.hand.length > 0) return state;
+  if (state.phase === "lobby" || state.phase === "authoring") return state;
+  if (state.settings.whiteCards === "blank") return state;
+
+  const catalog = new Map(
+    deckFor(state.settings.locale, state.settings.country ?? null).white.map(
+      (c) => [c.id, c],
+    ),
+  );
+  const taken = new Set<string>([
+    ...state.players.flatMap((p) => p.hand.map((c) => c.id)),
+    ...state.round.submissions.flatMap((s) => s.cards.map((c) => c.id)),
+  ]);
+  const claimed: WhiteCard[] = [];
+  for (const id of new Set(asList(cardIds).slice(0, state.settings.handSize))) {
+    const card = catalog.get(id);
+    if (card && !taken.has(id)) claimed.push(card);
+  }
+  const kept = claimed.slice(0, state.settings.handSize);
+  const keptIds = new Set(kept.map((c) => c.id));
+  const whiteDeck = state.whiteDeck.filter((c) => !keptIds.has(c.id));
+
+  const topUp = draw(whiteDeck, state.settings.handSize - kept.length);
+
+  return {
+    ...state,
+    version: state.version + 1,
+    whiteDeck: topUp.rest,
+    players: state.players.map((p) =>
+      p.id === playerId ? { ...p, hand: [...kept, ...topUp.drawn] } : p,
+    ),
+  };
+}
+
+/**
+ * Rebuild a full host state from the last public view, for a peer promoted
+ * to host. Other players' hands are unknown: they come back through
+ * `reclaimHand`. An in-flight round is restarted with the same prompt.
+ */
+export function rebuildFromView(
+  view: SanitizedGameState,
+  selfId: string,
+  ownHand: WhiteCard[],
+  roster: Roster,
+): GameState {
+  const { settings } = view;
+  const inGame = view.phase !== "lobby";
+  const online = new Map(roster.map((r) => [r.playerId, r.connected]));
+  const known = new Set(view.players.map((p) => p.id));
+
+  const fromView: Player[] = view.players
+    .filter((p) => online.has(p.id))
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      socketId: "",
+      hand: p.id === selfId ? ownHand : [],
+      score: p.score,
+      isHost: p.id === selfId,
+      isJudge: p.isJudge,
+      connected: online.get(p.id) ?? false,
+      waiting: p.waiting,
+      lastSeen: Date.now(),
+    }));
+  const joined: Player[] = roster
+    .filter((r) => !known.has(r.playerId))
+    .map((r) => ({
+      id: r.playerId,
+      name: r.name,
+      socketId: "",
+      hand: [],
+      score: 0,
+      isHost: r.playerId === selfId,
+      isJudge: false,
+      connected: r.connected,
+      waiting: inGame,
+      lastSeen: Date.now(),
+    }));
+
+  const deck = deckFor(settings.locale, settings.country ?? null);
+  const ownIds = new Set(ownHand.map((c) => c.id));
+  const currentBlack = view.round.blackCard;
+  const whiteDeck: WhiteCard[] =
+    settings.whiteCards === "blank"
+      ? []
+      : shuffle(deck.white.filter((c) => !ownIds.has(c.id))).slice(
+          0,
+          view.whiteRemaining,
+        );
+  const blackDeck: BlackCard[] = shuffle(
+    deck.black.filter((c) => c.id !== currentBlack?.id),
+  ).slice(0, view.blackRemaining);
+
+  const base: GameState = {
+    roomId: view.roomId,
+    version: view.version + 1,
+    phase: view.phase,
+    settings,
+    players: [...fromView, ...joined],
+    banned: [],
+    blackDeck,
+    whiteDeck,
+    authoredPrompts: [],
+    authoredBy: [],
+    authoringQuota: view.authoringQuota,
+    round: {
+      ...emptyRound(),
+      index: view.round.index,
+      judgeId: view.round.judgeId,
+      blackCard: currentBlack,
+      winnerSubmissionId: view.round.winnerSubmissionId,
+      deadline: view.round.deadline,
+    },
+    winnerId: view.winnerId,
+  };
+
+  let rebuilt: GameState = base;
+  if (view.phase === "submission" || view.phase === "judging") {
+    rebuilt = startNextRound({
+      ...base,
+      blackDeck: currentBlack ? [...blackDeck, currentBlack] : blackDeck,
+    });
+  } else if (view.phase === "reveal" || view.phase === "round-end") {
+    rebuilt = finishRound(base);
+  }
+
+  return isInGame(rebuilt.phase) && !hasQuorum(rebuilt)
+    ? endGameByHighScore(rebuilt)
+    : rebuilt;
+}
+
+/* ------------------------------------------------------------------ */
 /* Moderation                                                          */
 /* ------------------------------------------------------------------ */
 
 export function kick(state: GameState, playerId: string): GameState {
-  const next = removePlayer(state, playerId);
-  const remaining = next.players.filter((p) => p.connected).length;
-  if (remaining < 3 && next.phase !== "lobby") {
-    return {
-      ...next,
-      phase: "game-over",
-      winnerId: null,
-      version: next.version + 1,
-    };
-  }
+  const next = dropPlayer(state, playerId);
   return { ...next, banned: [...next.banned, playerId] };
 }
