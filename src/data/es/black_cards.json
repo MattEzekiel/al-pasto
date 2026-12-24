@@ -298,5 +298,185 @@
     "text": "Lo que tenía el fiscal decía: _",
     "spaces": 1,
     "available": ["ar"]
+  },
+  {
+    "id": "b051",
+    "text": "¿Qué es lo único que une a un bostero y a un gallina? _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b052",
+    "text": "La verdadera razón por la que nadie quiere laburar los lunes es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b053",
+    "text": "En el próximo debate presidencial, el candidato sorprendió a todos cuando sacó _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b054",
+    "text": "Lo que realmente pasó en la última cena familiar fue _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b055",
+    "text": "Mi terapeuta me dijo que tengo que dejar de pensar en _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b056",
+    "text": "El nuevo plan económico del gobierno consiste en _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b057",
+    "text": "Lo único peor que perder un clásico es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b058",
+    "text": "En la Argentina del futuro, los chicos van a aprender en la escuela sobre _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b059",
+    "text": "Nunca voy a olvidar la cara de mi vieja cuando descubrió _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b060",
+    "text": "El secreto mejor guardado de la AFA es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b061",
+    "text": "La próxima moda en Buenos Aires va a ser _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b062",
+    "text": "Lo que realmente se celebra en el 25 de Mayo es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b063",
+    "text": "Si Dios existe, definitivamente se arrepiente de haber creado _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b064",
+    "text": "El nuevo reality show argentino se llama 'Sobreviviendo a _'.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b065",
+    "text": "La causa principal de todos los quilombos de este país es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b066",
+    "text": "En el funeral de mi abuelo, el cura no pudo evitar mencionar _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b067",
+    "text": "El verdadero motivo por el que se cayó el gobierno fue _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b068",
+    "text": "Nadie esperaba que el Papa dijera en su homilía: '_'.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b069",
+    "text": "La última vez que me sentí verdaderamente argentino fue cuando _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b070",
+    "text": "Si tuviera que describir a la Argentina en una sola frase, diría: '_'.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b071",
+    "text": "Lo peor que te puede pasar un lunes a la mañana es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b072",
+    "text": "En la próxima reunión familiar, el tema que nadie quiere tocar es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b073",
+    "text": "La verdadera razón por la que llegué tarde al laburo fue _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b074",
+    "text": "Nadie esperaba que mi vieja dijera en la sobremesa: '_'.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b075",
+    "text": "El momento más incómodo de la semana siempre es cuando _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b076",
+    "text": "Si tuviera que resumir mi vida adulta en una sola cosa, sería _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b077",
+    "text": "Lo único que realmente une a esta familia es _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b078",
+    "text": "El día que se me termine la paciencia, voy a terminar haciendo _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b079",
+    "text": "En el velorio de mi tío, lo único que se escuchaba era _.",
+    "spaces": 1,
+    "available": ["ar"]
+  },
+  {
+    "id": "b080",
+    "text": "La frase que ningún argentino quiere escuchar un domingo a la tarde es _.",
+    "spaces": 1,
+    "available": ["ar"]
   }
 ]

@@ -388,5 +388,320 @@
   { "id": "w087", "text": "Cancer.", "available": ["ar"] },
   { "id": "w088", "text": "Tiro y al río.", "available": ["ar"] },
   { "id": "w089", "text": "Las manos de Peron.", "available": ["ar"] },
-  { "id": "w090", "text": "Gol al último minuto.", "available": ["ar"] }
+  { "id": "w090", "text": "Gol al último minuto.", "available": ["ar"] },
+  {
+    "id": "w091",
+    "text": "Un choripán con mayonesa a las 4 de la mañana.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w092",
+    "text": "La cara de culo de un hincha de River cuando gana Boca.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w093",
+    "text": "Hacerse el boludo en la fila del banco.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w094",
+    "text": "El olor a meo en el subte a las 8 de la mañana.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w095",
+    "text": "Un plan social disfrazado de laburo.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w096",
+    "text": "La inflación explicada por un tío en la sobremesa.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w097",
+    "text": "Ponerle fernet al mate para 'darle más cuerpo'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w098",
+    "text": "Un político prometiendo que 'esta vez es distinto'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w099",
+    "text": "El silencio incómodo después de decir 'yo no voto'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w100",
+    "text": "La lágrima de un adulto cuando escucha la Marcha Peronista.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w101",
+    "text": "Un asado donde el que corta la carne es un pelotudo.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w102",
+    "text": "La cara de 'no me jodas' de un colectivero.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w103",
+    "text": "El orgullo de decir 'yo laburo en blanco'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w104",
+    "text": "Un debate de Twitter que termina en amenazas de muerte.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w105",
+    "text": "La esperanza de que Messi vuelva una vez más.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w106",
+    "text": "Un tío que todavía cree que el dólar va a bajar.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w107",
+    "text": "El momento exacto en que te das cuenta de que estás en un boliche de mierda.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w108",
+    "text": "La frustración de no encontrar estacionamiento en Palermo.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w109",
+    "text": "Un cura que le gusta demasiado el vino de misa.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w110",
+    "text": "La cara de 'me cagaron' cuando llega la factura de luz.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w111",
+    "text": "El orgullo nacional de mentir en el curriculum.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w112",
+    "text": "Un hincha de Boca explicando economía.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w113",
+    "text": "La vergüenza de tener que pedir fiado en el kiosco.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w114",
+    "text": "El olor a humedad de un departamento de Almagro.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w115",
+    "text": "Un político que se hace el progre pero tiene mucama en negro.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w116",
+    "text": "La emoción de encontrar un asiento vacío en el bondi.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w117",
+    "text": "El trauma de haber ido a un colegio de curas.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w118",
+    "text": "Un 'te llamo yo' que nunca llega.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w119",
+    "text": "La sensación de superioridad moral de un vegetariano en un asado.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w120",
+    "text": "El momento en que te das cuenta de que tu pareja vota distinto.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w121",
+    "text": "Un 'no pasa nada' después de cagarte a piñas.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w122",
+    "text": "La decepción de abrir la heladera y encontrar solo mayo y mostaza.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w123",
+    "text": "Un argentino explicándole al mundo qué es el 'aguante'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w124",
+    "text": "El placer culposo de mirar Gran Hermano.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w125",
+    "text": "La cara de 'me chupa un huevo' de un policía de la Federal.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w126",
+    "text": "Un 'después vemos' que significa 'nunca'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w127",
+    "text": "El orgullo de haber sobrevivido a un feriado largo en la ruta.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w128",
+    "text": "La tristeza de ver a tu equipo jugar como el orto.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w129",
+    "text": "Un 'yo en tu lugar…' de alguien que no tiene ni puta idea.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w130",
+    "text": "La certeza de que el próximo gobierno también va a ser una verga.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w131",
+    "text": "Un 'después te pago' que nunca llega.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w132",
+    "text": "La cara de orto del vecino cuando le pedís que baje la música.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w133",
+    "text": "Un lunes con resaca y sin feriado a la vista.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w134",
+    "text": "El silencio sepulcral después de preguntar '¿quién lava los platos?'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w135",
+    "text": "Un tío explicando cómo se soluciona el país en tres pasos.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w136",
+    "text": "La bronca de perder el colectivo por dos segundos.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w137",
+    "text": "Un 'no pasa nada' dicho con el alma destruida.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w138",
+    "text": "La cara de 'me quiero morir' cuando suena la alarma un martes.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w139",
+    "text": "El orgullo de haber sobrevivido a un asado sin pelearte con nadie.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w140",
+    "text": "La tristeza de darte cuenta de que ya no bancás el fernet como antes.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w141",
+    "text": "El momento exacto en que tu vieja saca el tema de los nietos.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w142",
+    "text": "La frustración de encontrar el último lugar de estacionamiento ocupado por un peugeot 504.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w143",
+    "text": "Un familiar que siempre llega con 'algo rico' que nadie pidió.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w144",
+    "text": "El olor a comida quemada porque te quedaste mirando el celular.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w145",
+    "text": "La decepción de un domingo sin asado ni plan.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w146",
+    "text": "El silencio incómodo cuando alguien pregunta cuánto ganás.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w147",
+    "text": "Un vecino que pone cumbia a todo volumen a las 7 de la mañana.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w148",
+    "text": "El momento en que te das cuenta de que tu familia es un quilombo ambulante.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w149",
+    "text": "Un 'no es por nada, pero…' que siempre es por algo.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w150",
+    "text": "La tristeza de ver que el mate se quedó sin yerba en el momento menos pensado.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w151",
+    "text": "Un tío que todavía cree que 'antes se vivía mejor'.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w152",
+    "text": "La cara de culo de tu jefa un lunes lluvioso.",
+    "available": ["ar"]
+  },
+  {
+    "id": "w153",
+    "text": "El orgullo amargo de haber llegado a fin de mes comiendo fideos tres veces.",
+    "available": ["ar"]
+  }
 ]
